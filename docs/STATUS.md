@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-Task Manager Pro has completed Phases 1 through 9 of its engineering evolution roadmap:
+Task Manager Pro has completed Phases 1 through 10 of its engineering evolution roadmap:
 - **Phase 1 (Git Baseline & Hygiene):** Enforced LF line endings via `.gitattributes`, purged untracked `node_modules` and root package clutter, established clean working tree.
 - **Phase 2 (Declarative Routing & Test Infrastructure):** Replaced manual conditional rendering with React Router v7, installed Vitest & React Testing Library, and built backend Pytest suites with multi-tenant isolation testing.
 - **Phase 3 (Kanban Drag-and-Drop & Dual-Sync Status):** Integrated `@dnd-kit/core` with touch ergonomics, decoupled priority from workflow columns, and engineered mutual status/completed payload reconciliation.
@@ -19,6 +19,7 @@ Task Manager Pro has completed Phases 1 through 9 of its engineering evolution r
 - **Phase 7 (Global Command Palette):** Implemented Swiss/Linear spotlight modal (`Ctrl+K` / `Cmd+K`) with fuzzy live task search, keyboard cyclic navigation (`↑`/`↓`/`↵`), quick action dispatching, dynamic project filtering, and ARIA combobox accessibility.
 - **Phase 8 (Mobile-Native Polish):** Fixed bottom navigation bar (`<= 768px`) with safe-area insets, axis-locked touch swipe gestures on task cards (swipe-to-complete, swipe-to-delete), drag-to-dismiss bottom sheet modal on `NewTaskModal.jsx`, and elevated mobile floating action button (FAB).
 - **Phase 9 (Productivity Analytics & Velocity Curves):** Direct SQLite schema evolution adding `completed_at`, pure SVG 14-day completion velocity area chart with interactive tooltip nodes, daily streak tracking, category distribution progress bars, and urgency tier breakdown at `/app/stats`.
+- **Phase 10 (Offline-Write Mutation Queue & Two-Way Sync):** Client-side mutation outbox (`localStorage`), temporary ID translation (`tempIdMap`), offline creation cancellation for unsynced tasks, update coalescing, replay mutex protection, local task cache mirroring across reloads, pending sync badge (`⚡ N pending sync`), and automatic reconnection drain.
 
 ---
 
@@ -34,7 +35,8 @@ Task Manager Pro has completed Phases 1 through 9 of its engineering evolution r
 | **Global Command Palette** | `frontend/src/components/CommandPalette.jsx` | Heavy keyboard navigation required clicking around different views. | Added spotlight command palette (`Ctrl+K` / `Cmd+K`) supporting navigation, theme toggling, quick task creation, and instant task filtering. |
 | **Mobile-Native Ergonomics** | `frontend/src/components/MobileBottomNav.jsx`, `TaskItem.jsx`, `NewTaskModal.jsx` | Mobile viewports lacked native feel and one-handed thumb interaction. | Added fixed bottom navigation bar with safe-area insets, axis-locked touch swipe gestures (swipe-to-complete, swipe-to-delete), and drag-to-dismiss bottom sheet modal. |
 | **Productivity Analytics** | `frontend/src/components/StatsDashboard.jsx`, `backend/models.py` | No historical velocity metrics or streak tracking. | Added `completed_at` timestamp tracking, pure SVG 14-day completion velocity area chart, daily streak calculator, and category distribution progress bars at `/app/stats`. |
-| **Automated Testing Suites** | `backend/tests/`, `frontend/src/tests/` | Manual testing overhead and regression risks. | Built comprehensive testing suite: 34 Pytest tests (92% backend coverage) and 82 Vitest frontend tests with fake timer pinning. |
+| **Offline Mutation Outbox** | `frontend/src/services/offlineSync.js`, `frontend/src/hooks/useOfflineSync.js`, `Dashboard.jsx` | Offline task creations, edits, and deletions failed without internet connection and lacked background retry queue. | Implemented persistent localStorage outbox queue, temporary ID mapping on replay, client-side cancellation for unsynced tasks, update coalescing, and automatic reconnection drain. |
+| **Automated Testing Suites** | `backend/tests/`, `frontend/src/tests/` | Manual testing overhead and regression risks. | Built comprehensive testing suite: 34 Pytest tests (92% backend coverage) and 95 Vitest frontend tests with fake timer pinning. |
 | **Docker Orchestration** | `docker-compose.yml`, Dockerfiles | Required manual host setup. | Multi-stage Dockerfiles + Nginx reverse proxy + Gunicorn with SQLite persistent volume and optional PostgreSQL profile. |
 
 ---
@@ -79,7 +81,7 @@ Task Manager Pro has completed Phases 1 through 9 of its engineering evolution r
 
 ### 3.5 Automated Test Coverage
 - [x] Backend: 34 passing Pytest tests covering auth, token refresh, CRUD lifecycle, multi-tenant isolation, status filtering, subtask mutations, and `completed_at` tracking (92% coverage).
-- [x] Frontend: 82 passing Vitest tests across 11 test suites covering routes, auth, TaskItem actions, board cards, checklist toggles, command palette, mobile navigation, and stats calculations.
+- [x] Frontend: 95 passing Vitest tests across 12 test suites covering routes, auth, TaskItem actions, board cards, checklist toggles, command palette, mobile navigation, stats calculations, and offline sync queue.
 - [x] ESLint: 0 errors, 0 warnings across all React code.
 - [x] Vite: Clean production build with optimized assets.
 - [x] Docker: Containers healthy and verified on ports 5001 and 5173.

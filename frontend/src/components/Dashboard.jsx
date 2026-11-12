@@ -8,6 +8,14 @@ import NewTaskModal from './NewTaskModal';
 import CommandPalette from './CommandPalette';
 import MobileBottomNav from './MobileBottomNav';
 import StatsDashboard from './StatsDashboard';
+import { useOfflineSync } from '../hooks/useOfflineSync';
+import {
+  enqueueMutation,
+  generateTempId,
+  getCachedTasks,
+  setCachedTasks,
+  isNetworkError
+} from '../services/offlineSync';
 import {
   IconInbox,
   IconCalendar,
@@ -63,20 +71,17 @@ const Dashboard = ({ onLogout }) => {
   };
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
+  const handleSyncComplete = React.useCallback(() => {
+    fetchTasks();
   }, []);
+
+  const {
+    isOnline,
+    outboxCount,
+    isSyncing,
+    syncToast
+  } = useOfflineSync(handleSyncComplete);
 
   // Daily Companion Panel & Filtering State (default open on >= 1140px, off-canvas on mobile/tablet)
   const [isCompanionVisible, setIsCompanionVisible] = useState(() => {
@@ -254,8 +259,16 @@ const Dashboard = ({ onLogout }) => {
     try {
       const tasksData = await taskService.getTasks();
       setTasks(tasksData);
+      setCachedTasks(tasksData);
     } catch (err) {
-      setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to load tasks.');
+      if (!navigator.onLine || isNetworkError(err)) {
+        const cached = getCachedTasks();
+        if (cached && cached.length > 0) {
+          setTasks(cached);
+        }
+      } else {
+        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to load tasks.');
+      }
     } finally {
       setLoading(false);
     }
@@ -266,59 +279,187 @@ const Dashboard = ({ onLogout }) => {
     if (!newTitle.trim()) return;
 
     setIsCreating(true);
-    try {
-      const taskPayload = {
-        title: newTitle.trim(),
-        priority: newPriority,
-        category: newCategory,
-        due_date: newDueDate ? new Date(newDueDate).toISOString() : null
-      };
+    const taskPayload = {
+      title: newTitle.trim(),
+      priority: newPriority,
+      category: newCategory,
+      due_date: newDueDate ? new Date(newDueDate).toISOString() : null
+    };
 
+    if (!navigator.onLine) {
+      const tempId = generateTempId();
+      const offlineTask = {
+        id: tempId,
+        ...taskPayload,
+        completed: false,
+        status: 'todo',
+        subtasks: [],
+        created_at: new Date().toISOString(),
+        _isOffline: true
+      };
+      enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
+      setTasks(prev => {
+        const next = [offlineTask, ...prev];
+        setCachedTasks(next);
+        return next;
+      });
+      setNewTitle('');
+      setNewDueDate('');
+      setIsCreating(false);
+      return;
+    }
+
+    try {
       const result = await taskService.createTask(taskPayload);
-      setTasks(prev => [result.task, ...prev]);
+      setTasks(prev => {
+        const next = [result.task, ...prev];
+        setCachedTasks(next);
+        return next;
+      });
       setNewTitle('');
       setNewDueDate('');
     } catch (err) {
-      setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to create task');
+      if (isNetworkError(err)) {
+        const tempId = generateTempId();
+        const offlineTask = {
+          id: tempId,
+          ...taskPayload,
+          completed: false,
+          status: 'todo',
+          subtasks: [],
+          created_at: new Date().toISOString(),
+          _isOffline: true
+        };
+        enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
+        setTasks(prev => {
+          const next = [offlineTask, ...prev];
+          setCachedTasks(next);
+          return next;
+        });
+        setNewTitle('');
+        setNewDueDate('');
+      } else {
+        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to create task');
+      }
     } finally {
       setIsCreating(false);
     }
   };
 
   const handleModalCreateTask = async (taskPayload) => {
-    const result = await taskService.createTask(taskPayload);
-    setTasks(prev => [result.task, ...prev]);
-    return result;
+    if (!navigator.onLine) {
+      const tempId = generateTempId();
+      const offlineTask = {
+        id: tempId,
+        ...taskPayload,
+        completed: taskPayload.status === 'done',
+        status: taskPayload.status || 'todo',
+        subtasks: taskPayload.subtasks || [],
+        created_at: new Date().toISOString(),
+        _isOffline: true
+      };
+      enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
+      setTasks(prev => {
+        const next = [offlineTask, ...prev];
+        setCachedTasks(next);
+        return next;
+      });
+      return { task: offlineTask };
+    }
+
+    try {
+      const result = await taskService.createTask(taskPayload);
+      setTasks(prev => {
+        const next = [result.task, ...prev];
+        setCachedTasks(next);
+        return next;
+      });
+      return result;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        const tempId = generateTempId();
+        const offlineTask = {
+          id: tempId,
+          ...taskPayload,
+          completed: taskPayload.status === 'done',
+          status: taskPayload.status || 'todo',
+          subtasks: taskPayload.subtasks || [],
+          created_at: new Date().toISOString(),
+          _isOffline: true
+        };
+        enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
+        setTasks(prev => {
+          const next = [offlineTask, ...prev];
+          setCachedTasks(next);
+          return next;
+        });
+        return { task: offlineTask };
+      }
+      throw err;
+    }
   };
 
   const handleUpdateTask = async (taskId, updateData) => {
-    try {
-      setTasks(prev => prev.map(t => {
+    // Optimistic update
+    setTasks(prev => {
+      const next = prev.map(t => {
         if (t.id !== taskId) return t;
-        const next = { ...t, ...updateData };
+        const updated = { ...t, ...updateData };
         if ('status' in updateData && !('completed' in updateData)) {
-          next.completed = (updateData.status === 'done');
+          updated.completed = (updateData.status === 'done');
         } else if ('completed' in updateData && !('status' in updateData)) {
-          if (updateData.completed) next.status = 'done';
-          else if (t.status === 'done') next.status = 'todo';
+          if (updateData.completed) updated.status = 'done';
+          else if (t.status === 'done') updated.status = 'todo';
         }
-        return next;
-      }));
+        return updated;
+      });
+      setCachedTasks(next);
+      return next;
+    });
+
+    if (!navigator.onLine) {
+      enqueueMutation({ type: 'UPDATE', taskId, payload: updateData });
+      return;
+    }
+
+    try {
       const result = await taskService.updateTask(taskId, updateData);
-      setTasks(prev => prev.map(t => t.id === taskId ? result.task : t));
+      setTasks(prev => {
+        const next = prev.map(t => t.id === taskId ? result.task : t);
+        setCachedTasks(next);
+        return next;
+      });
     } catch (err) {
-      setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to update task');
-      fetchTasks();
+      if (isNetworkError(err)) {
+        enqueueMutation({ type: 'UPDATE', taskId, payload: updateData });
+      } else {
+        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to update task');
+        fetchTasks();
+      }
     }
   };
 
   const handleDeleteTask = async (taskId) => {
+    setTasks(prev => {
+      const next = prev.filter(t => t.id !== taskId);
+      setCachedTasks(next);
+      return next;
+    });
+
+    if (!navigator.onLine) {
+      enqueueMutation({ type: 'DELETE', taskId });
+      return;
+    }
+
     try {
-      setTasks(prev => prev.filter(t => t.id !== taskId));
       await taskService.deleteTask(taskId);
     } catch (err) {
-      setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to delete task');
-      fetchTasks();
+      if (isNetworkError(err)) {
+        enqueueMutation({ type: 'DELETE', taskId });
+      } else {
+        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to delete task');
+        fetchTasks();
+      }
     }
   };
 
@@ -756,6 +897,23 @@ const Dashboard = ({ onLogout }) => {
               <div className="offline-pill" role="status" aria-live="polite">
                 <span className="offline-dot"></span>
                 <span>Offline (Cached)</span>
+              </div>
+            )}
+            {outboxCount > 0 && (
+              <div
+                className="sync-pending-pill"
+                role="status"
+                aria-live="polite"
+                title={`${outboxCount} offline changes pending sync`}
+              >
+                <span className={`sync-dot ${isSyncing ? 'is-syncing' : ''}`}></span>
+                <span>{outboxCount} pending sync</span>
+              </div>
+            )}
+            {syncToast && (
+              <div className="sync-toast" role="status" aria-live="polite">
+                <span className="sync-toast-icon">✓</span>
+                <span>{syncToast}</span>
               </div>
             )}
           </div>

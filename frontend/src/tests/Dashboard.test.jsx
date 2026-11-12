@@ -48,6 +48,23 @@ describe('Dashboard Component & PWA Offline Resilience', () => {
     expect(screen.queryByText(/offline \(cached\)/i)).not.toBeInTheDocument();
   });
 
+  it('displays sync-pending-pill when outbox has queued mutations', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    localStorage.setItem('taskmanager_outbox', JSON.stringify([
+      { id: 'op_1', type: 'CREATE', payload: { title: 'Queued Task' } }
+    ]));
+
+    render(
+      <MemoryRouter initialEntries={['/app/inbox']}>
+        <Routes>
+          <Route path="/app/:section" element={<Dashboard />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/1 pending sync/i)).toBeInTheDocument();
+  });
+
   it('displays offline indicator pill when network disconnects and removes it when back online', async () => {
     render(
       <MemoryRouter initialEntries={['/app/inbox']}>

@@ -210,3 +210,10 @@ __marimo__/
 node_modules/
 */node_modules/
 
+# Local screenshots & media
+Screenshot*.png
+*.png
+!frontend/public/*.png
+!frontend/src/assets/*.png
+
+

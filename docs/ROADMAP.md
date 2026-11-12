@@ -121,8 +121,10 @@
   - Web App Manifest and Service Worker runtime caching for `/api/tasks`.
   - Offline network detection with visual cached state pill.
   - Silent JWT refresh token rotation with Axios 401 retry queue.
-- [ ] **Phase 10 — Offline-Write Mutation Queue:**
+- [x] **Phase 10 — Offline-Write Mutation Queue [COMPLETED]:**
   - Two-way outbox sync queue in `localStorage` for offline task mutations (`CREATE`, `UPDATE`, `DELETE`).
-  - Automatic reconnection drain via `online` event listener.
+  - Temporary ID mapping (`tempIdMap`), offline creation cancellation for unsynced tasks, and update coalescing.
+  - Automatic reconnection drain via `online` event listener with `isSyncing` mutex lock.
+  - Offline task persistence across browser reloads via `localStorage['taskmanager_cached_tasks']`.
 - [ ] **Phase 11 — CD Pipeline:**
   - Automated GitHub Actions CD workflow (`cd.yml`) publishing container images to GitHub Container Registry (GHCR).

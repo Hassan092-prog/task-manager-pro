@@ -7,7 +7,7 @@
 [![React](https://img.shields.io/badge/React-19.1-blue?style=flat&logo=react)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-7.1-646CFF?style=flat&logo=vite)](https://vitejs.dev/)
 [![Flask](https://img.shields.io/badge/Flask-2.3-lightgrey?style=flat&logo=flask)](https://flask.palletsprojects.com/)
-[![Tests](https://img.shields.io/badge/Tests-82%20Vitest%20%7C%2034%20Pytest-brightgreen)](./docs/STATUS.md)
+[![Tests](https://img.shields.io/badge/Tests-95%20Vitest%20%7C%2034%20Pytest-brightgreen)](./docs/STATUS.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
 ---
@@ -46,7 +46,7 @@ Detailed technical architecture and documentation are maintained in the [`docs/`
 - **✅ Nested Subtasks & Checklists:** Break complex tasks into subtasks with visual completion badges, inline checklist toggles on Kanban cards, and modal checklist builders.
 - **🌅 Daily Rhythm Companion:** Daily rhythm ring, 7-day interactive week strip, scratchpad, and workload distribution.
 - **🔐 Secure Authentication:** Bcrypt password hashing, JWT token rotation (`/api/auth/refresh`), and Axios automatic 401 retry queues.
-- **📶 PWA & Offline Resilience:** Progressive Web App with Workbox runtime caching, offline status badge, and network state indicators.
+- **📶 PWA & Offline Mutation Outbox:** Progressive Web App with Workbox runtime caching, offline-write mutation queue (`localStorage`), temporary ID mapping (`tempIdMap`), update coalescing, and automatic background reconnection drain.
 - **🪶 Zero UI Bloat:** Pure Vanilla CSS design tokens (Obsidian / Zinc) and pure SVG icons. No Tailwind, Bootstrap, or component library bloat.
 
 ---
@@ -59,7 +59,7 @@ Detailed technical architecture and documentation are maintained in the [`docs/`
 | **Backend** | Python 3.11+, Flask 2.3, Flask-SQLAlchemy, Flask-Bcrypt, Flask-JWT-Extended, Flask-CORS, Gunicorn |
 | **Database** | SQLite (Local Development & Persistent Docker Volume) / PostgreSQL |
 | **Containerization** | Docker, Docker Compose, Multi-stage Dockerfiles, Nginx Alpine Reverse Proxy |
-| **Testing & CI** | Vitest (82 unit tests), Pytest (34 unit tests with 92% coverage), ESLint, GitHub Actions |
+| **Testing & CI** | Vitest (95 unit tests), Pytest (34 unit tests with 92% coverage), ESLint, GitHub Actions |
 
 ---
 
@@ -97,7 +97,7 @@ docker compose --profile postgres up -d --build
 ### Frontend Tests (Vitest & ESLint)
 ```bash
 cd frontend
-npm test -- --run    # Executes all 82 Vitest tests
+npm test -- --run    # Executes all 95 Vitest tests
 npm run lint         # Runs ESLint (0 warnings, 0 errors)
 ```
 
