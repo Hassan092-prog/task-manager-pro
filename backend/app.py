@@ -18,7 +18,8 @@ def create_app(test_config=None):
     # Initialize extensions
     db.init_app(app)
     jwt = JWTManager(app)
-    CORS(app)  # Enable CORS for all routes
+    # CORS only for the API, only for configured origins (production is same-origin)
+    CORS(app, resources={r"/api/*": {"origins": app.config.get('CORS_ORIGINS', [])}})
     
     # Register blueprints
     app.register_blueprint(auth, url_prefix='/api/auth')

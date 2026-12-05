@@ -14,7 +14,10 @@ def app():
         'TESTING': True,
         'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
         'JWT_SECRET_KEY': 'test-jwt-secret-key-67890-secure-32bytes-min',
-        'SECRET_KEY': 'test-secret-key-12345-super-secure-32bytes-min'
+        'SECRET_KEY': 'test-secret-key-12345-super-secure-32bytes-min',
+        # Most tests create users through the API; registration is off by default in production
+        'ALLOW_REGISTRATION': True,
+        'CORS_ORIGINS': ['https://taskmanager.alphalabs.nurexia.co'],
     }
     flask_app = create_app(test_config)
 

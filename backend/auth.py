@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import (
     create_access_token,
@@ -13,6 +13,9 @@ bcrypt = Bcrypt()
 
 @auth.route('/register', methods=['POST'])
 def register():
+    if not current_app.config.get('ALLOW_REGISTRATION', False):
+        return jsonify({'error': 'Registration is disabled'}), 403
+
     try:
         data = request.get_json() or {}
         username = (data.get('username') or '').strip()
