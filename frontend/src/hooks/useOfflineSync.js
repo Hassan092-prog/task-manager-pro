@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { getOutbox, replayOutbox, getIsSyncing } from '../services/offlineSync';
 import { taskService } from '../services/tasks';
 
@@ -11,6 +11,18 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
   const [outboxCount, setOutboxCount] = useState(() => getOutbox().length);
   const [isSyncing, setIsSyncing] = useState(() => getIsSyncing());
   const [syncToast, setSyncToast] = useState('');
+  const toastTimeoutRef = useRef(null);
+
+  const showSyncToast = useCallback((message) => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    setSyncToast(message);
+    toastTimeoutRef.current = setTimeout(() => {
+      setSyncToast('');
+      toastTimeoutRef.current = null;
+    }, 4000);
+  }, []);
 
   const refreshCount = useCallback(() => {
     setOutboxCount(getOutbox().length);
@@ -33,8 +45,7 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
         },
         onSyncComplete: (tempIdMap) => {
           refreshCount();
-          setSyncToast('All offline changes synchronized');
-          setTimeout(() => setSyncToast(''), 4000);
+          showSyncToast('All offline changes synchronized');
           onSyncCompleteCallback?.(tempIdMap);
         },
         onError: (err, op) => {
@@ -42,12 +53,16 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
           refreshCount();
         }
       });
+      // If queued ops were ejected (e.g. non-retryable 400), reconcile UI once queue empties.
+      if (result && !result.inProgress && result.remaining === 0 && result.processed === 0) {
+        onSyncCompleteCallback?.(result.tempIdMap);
+      }
       return result;
     } finally {
       setIsSyncing(false);
       refreshCount();
     }
-  }, [refreshCount, onSyncCompleteCallback]);
+  }, [refreshCount, showSyncToast, onSyncCompleteCallback]);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -84,6 +99,9 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
     }
 
     return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('taskmanager:outbox-updated', handleOutboxUpdated);

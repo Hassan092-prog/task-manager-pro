@@ -14,6 +14,8 @@ import {
   generateTempId,
   getCachedTasks,
   setCachedTasks,
+  getOutbox,
+  isTempId,
   isNetworkError
 } from '../services/offlineSync';
 import {
@@ -183,6 +185,15 @@ const Dashboard = ({ onLogout }) => {
   };
 
   useEffect(() => {
+    // Avoid overwriting cached offline changes with stale server data while mount sync runs.
+    if (navigator.onLine && getOutbox().length > 0) {
+      const cached = getCachedTasks();
+      if (cached && cached.length > 0) {
+        setTasks(cached);
+      }
+      setLoading(false);
+      return;
+    }
     fetchTasks();
   }, []);
 
@@ -256,6 +267,11 @@ const Dashboard = ({ onLogout }) => {
   const fetchTasks = async () => {
     setLoading(true);
     setError('');
+    if (!navigator.onLine && getOutbox().length > 0) {
+      setTasks(getCachedTasks());
+      setLoading(false);
+      return;
+    }
     try {
       const tasksData = await taskService.getTasks();
       setTasks(tasksData);
@@ -287,22 +303,7 @@ const Dashboard = ({ onLogout }) => {
     };
 
     if (!navigator.onLine) {
-      const tempId = generateTempId();
-      const offlineTask = {
-        id: tempId,
-        ...taskPayload,
-        completed: false,
-        status: 'todo',
-        subtasks: [],
-        created_at: new Date().toISOString(),
-        _isOffline: true
-      };
-      enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
-      setTasks(prev => {
-        const next = [offlineTask, ...prev];
-        setCachedTasks(next);
-        return next;
-      });
+      queueOfflineTaskCreation(taskPayload);
       setNewTitle('');
       setNewDueDate('');
       setIsCreating(false);
@@ -320,22 +321,7 @@ const Dashboard = ({ onLogout }) => {
       setNewDueDate('');
     } catch (err) {
       if (isNetworkError(err)) {
-        const tempId = generateTempId();
-        const offlineTask = {
-          id: tempId,
-          ...taskPayload,
-          completed: false,
-          status: 'todo',
-          subtasks: [],
-          created_at: new Date().toISOString(),
-          _isOffline: true
-        };
-        enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
-        setTasks(prev => {
-          const next = [offlineTask, ...prev];
-          setCachedTasks(next);
-          return next;
-        });
+        queueOfflineTaskCreation(taskPayload);
         setNewTitle('');
         setNewDueDate('');
       } else {
@@ -346,25 +332,29 @@ const Dashboard = ({ onLogout }) => {
     }
   };
 
+  const queueOfflineTaskCreation = (taskPayload) => {
+    const tempId = generateTempId();
+    const offlineTask = {
+      id: tempId,
+      ...taskPayload,
+      completed: taskPayload.status === 'done',
+      status: taskPayload.status || 'todo',
+      subtasks: taskPayload.subtasks || [],
+      created_at: new Date().toISOString(),
+      _isOffline: true
+    };
+    enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
+    setTasks(prev => {
+      const next = [offlineTask, ...prev];
+      setCachedTasks(next);
+      return next;
+    });
+    return offlineTask;
+  };
+
   const handleModalCreateTask = async (taskPayload) => {
     if (!navigator.onLine) {
-      const tempId = generateTempId();
-      const offlineTask = {
-        id: tempId,
-        ...taskPayload,
-        completed: taskPayload.status === 'done',
-        status: taskPayload.status || 'todo',
-        subtasks: taskPayload.subtasks || [],
-        created_at: new Date().toISOString(),
-        _isOffline: true
-      };
-      enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
-      setTasks(prev => {
-        const next = [offlineTask, ...prev];
-        setCachedTasks(next);
-        return next;
-      });
-      return { task: offlineTask };
+      return { task: queueOfflineTaskCreation(taskPayload) };
     }
 
     try {
@@ -377,23 +367,7 @@ const Dashboard = ({ onLogout }) => {
       return result;
     } catch (err) {
       if (isNetworkError(err)) {
-        const tempId = generateTempId();
-        const offlineTask = {
-          id: tempId,
-          ...taskPayload,
-          completed: taskPayload.status === 'done',
-          status: taskPayload.status || 'todo',
-          subtasks: taskPayload.subtasks || [],
-          created_at: new Date().toISOString(),
-          _isOffline: true
-        };
-        enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
-        setTasks(prev => {
-          const next = [offlineTask, ...prev];
-          setCachedTasks(next);
-          return next;
-        });
-        return { task: offlineTask };
+        return { task: queueOfflineTaskCreation(taskPayload) };
       }
       throw err;
     }
@@ -505,14 +479,43 @@ const Dashboard = ({ onLogout }) => {
     const completedTasks = tasks.filter(t => t.completed);
     if (completedTasks.length === 0) return;
     if (window.confirm(`Permanently remove ${completedTasks.length} completed task${completedTasks.length === 1 ? '' : 's'}?`)) {
-      try {
-        for (const t of completedTasks) {
-          await taskService.deleteTask(t.id);
+      const removedIds = new Set();
+      let firstError = null;
+
+      for (const t of completedTasks) {
+        if (!navigator.onLine || isTempId(t.id)) {
+          enqueueMutation({ type: 'DELETE', taskId: t.id });
+          removedIds.add(t.id);
+          continue;
         }
-        setTasks(prev => prev.filter(t => !t.completed));
+
+        try {
+          await taskService.deleteTask(t.id);
+          removedIds.add(t.id);
+        } catch (err) {
+          if (isNetworkError(err)) {
+            enqueueMutation({ type: 'DELETE', taskId: t.id });
+            removedIds.add(t.id);
+          } else if (err.response?.status === 404) {
+            removedIds.add(t.id);
+          } else if (!firstError) {
+            firstError = err;
+          }
+        }
+      }
+
+      if (removedIds.size > 0) {
+        setTasks(prev => {
+          const next = prev.filter(t => !removedIds.has(t.id));
+          setCachedTasks(next);
+          return next;
+        });
+      }
+
+      if (firstError) {
+        setError(firstError.response?.data?.error || firstError.response?.data?.msg || 'Failed to clear completed tasks');
+      } else {
         setIsProfileOpen(false);
-      } catch (err) {
-        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to clear completed tasks');
       }
     }
   };

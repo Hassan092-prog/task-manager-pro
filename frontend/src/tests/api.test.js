@@ -122,6 +122,9 @@ describe('API Service & Axios Interceptors', () => {
   it('clears credentials and redirects if refresh request fails', async () => {
     localStorage.setItem('access_token', 'stale-token');
     localStorage.setItem('refresh_token', 'expired-refresh-token');
+    localStorage.setItem('taskmanager_outbox', JSON.stringify([{ id: 'op_1', type: 'CREATE' }]));
+    localStorage.setItem('taskmanager_cached_tasks', JSON.stringify([{ id: 1, title: 'Private Task' }]));
+    localStorage.setItem('tm_scratchpad', 'Private note');
 
     const reloadMock = vi.fn();
     delete window.location;
@@ -143,6 +146,9 @@ describe('API Service & Axios Interceptors', () => {
 
     expect(localStorage.getItem('access_token')).toBeNull();
     expect(localStorage.getItem('refresh_token')).toBeNull();
+    expect(localStorage.getItem('taskmanager_outbox')).toBeNull();
+    expect(localStorage.getItem('taskmanager_cached_tasks')).toBeNull();
+    expect(localStorage.getItem('tm_scratchpad')).toBeNull();
     expect(reloadMock).toHaveBeenCalled();
   });
 });

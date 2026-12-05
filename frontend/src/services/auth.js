@@ -1,4 +1,5 @@
 import api from './api';
+import { clearOfflineStorage } from './offlineSync';
 
 export const authService = {
   register: async (userData) => {
@@ -15,6 +16,7 @@ export const authService = {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('user');
+    clearOfflineStorage();
   },
 
   getCurrentUser: () => {

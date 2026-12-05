@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
+import { clearOfflineStorage } from './offlineSync';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -42,6 +43,7 @@ const clearSessionAndRedirect = () => {
   localStorage.removeItem('access_token');
   localStorage.removeItem('refresh_token');
   localStorage.removeItem('user');
+  clearOfflineStorage();
   if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
     window.location.reload();
   }

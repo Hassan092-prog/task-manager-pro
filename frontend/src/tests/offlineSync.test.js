@@ -6,6 +6,8 @@ import {
   getOutbox,
   saveOutbox,
   clearOutbox,
+  clearOfflineStorage,
+  isRetryableSyncError,
   enqueueMutation,
   dequeueMutation,
   removeByTempId,
@@ -13,8 +15,10 @@ import {
   setCachedTasks,
   replayOutbox,
   OUTBOX_STORAGE_KEY,
-  CACHED_TASKS_KEY
+  CACHED_TASKS_KEY,
+  SCRATCHPAD_STORAGE_KEY
 } from '../services/offlineSync';
+import { authService } from '../services/auth';
 
 describe('Offline Sync Service (Phase 10)', () => {
   beforeEach(() => {
@@ -199,6 +203,100 @@ describe('Offline Sync Service (Phase 10)', () => {
       expect(result.processed).toBe(1);
       expect(result.remaining).toBe(0);
       expect(getOutbox()).toHaveLength(0);
+    });
+
+    it('pauses queue drain on transient 503/500/429 errors without ejecting mutations', async () => {
+      enqueueMutation({ type: 'CREATE', tempId: 'temp_503', payload: { title: 'Retry Later' } });
+
+      const err503 = new Error('Service Unavailable');
+      err503.response = { status: 503 };
+      expect(isRetryableSyncError(err503)).toBe(true);
+      expect(isRetryableSyncError({ response: { status: 429 } })).toBe(true);
+      expect(isRetryableSyncError({ response: { status: 422 } })).toBe(false);
+
+      const mockTaskService = {
+        createTask: vi.fn().mockRejectedValue(err503),
+        updateTask: vi.fn(),
+        deleteTask: vi.fn()
+      };
+      const onError = vi.fn();
+
+      const result = await replayOutbox(mockTaskService, { onError });
+      expect(result.processed).toBe(0);
+      expect(result.remaining).toBe(1);
+      expect(onError).not.toHaveBeenCalled();
+      expect(getOutbox()).toHaveLength(1);
+    });
+
+    it('persists tempId -> serverId translation across partial replay failure and resumes cleanly', async () => {
+      const tempId = generateTempId();
+      setCachedTasks([{ id: tempId, title: 'Offline Draft', status: 'todo', _isOffline: true }]);
+      enqueueMutation({ type: 'CREATE', tempId, payload: { title: 'Offline Draft' } });
+      enqueueMutation({ type: 'UPDATE', taskId: tempId, payload: { title: 'Offline Edited' } });
+
+      const netErr = new Error('Network Error');
+      netErr.code = 'ERR_NETWORK';
+
+      const mockTaskService = {
+        createTask: vi.fn().mockResolvedValue({ task: { id: 99, title: 'Offline Draft', status: 'todo' } }),
+        updateTask: vi.fn()
+          .mockRejectedValueOnce(netErr)
+          .mockResolvedValueOnce({ task: { id: 99, title: 'Offline Edited', status: 'todo' } }),
+        deleteTask: vi.fn()
+      };
+
+      // First sync creates task 99, then fails UPDATE due to network drop
+      const firstRun = await replayOutbox(mockTaskService);
+      expect(firstRun.processed).toBe(1);
+      expect(firstRun.remaining).toBe(1);
+
+      // Persisted outbox item & cached task must already be rewritten to ID 99
+      const remainingQueue = getOutbox();
+      expect(remainingQueue[0].taskId).toBe(99);
+      expect(getCachedTasks()[0].id).toBe(99);
+      expect(getCachedTasks()[0]._isOffline).toBe(false);
+
+      // Second sync after reconnect must use real ID 99
+      const secondRun = await replayOutbox(mockTaskService);
+      expect(secondRun.processed).toBe(1);
+      expect(secondRun.remaining).toBe(0);
+      expect(mockTaskService.updateTask).toHaveBeenLastCalledWith(99, { title: 'Offline Edited' });
+    });
+  });
+
+  describe('Multi-Tenant Hygiene & Queue Pruning', () => {
+    it('prunes prior pending UPDATEs when queueing a DELETE for a server task', () => {
+      enqueueMutation({ type: 'UPDATE', taskId: 55, payload: { title: 'Edit 1' } });
+      enqueueMutation({ type: 'UPDATE', taskId: 55, payload: { priority: 'high' } });
+      enqueueMutation({ type: 'DELETE', taskId: 55 });
+
+      const outbox = getOutbox();
+      expect(outbox).toHaveLength(1);
+      expect(outbox[0].type).toBe('DELETE');
+      expect(outbox[0].taskId).toBe(55);
+    });
+
+    it('clears outbox, cached tasks, scratchpad, and Workbox cache on clearOfflineStorage and logout', () => {
+      localStorage.setItem('access_token', 'tok');
+      localStorage.setItem('refresh_token', 'ref');
+      localStorage.setItem('user', JSON.stringify({ id: 1 }));
+      localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ id: 'op_1' }]));
+      localStorage.setItem(CACHED_TASKS_KEY, JSON.stringify([{ id: 1, title: 'Secret Task' }]));
+      localStorage.setItem(SCRATCHPAD_STORAGE_KEY, 'Private scratchpad notes');
+
+      const deleteMock = vi.fn().mockResolvedValue(true);
+      vi.stubGlobal('caches', { delete: deleteMock });
+
+      authService.logout();
+
+      expect(localStorage.getItem('access_token')).toBeNull();
+      expect(localStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull();
+      expect(localStorage.getItem(CACHED_TASKS_KEY)).toBeNull();
+      expect(localStorage.getItem(SCRATCHPAD_STORAGE_KEY)).toBeNull();
+      expect(deleteMock).toHaveBeenCalledWith('api-tasks-cache');
+
+      vi.unstubAllGlobals();
+      clearOfflineStorage();
     });
   });
 });

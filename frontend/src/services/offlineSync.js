@@ -8,6 +8,8 @@
 
 export const OUTBOX_STORAGE_KEY = 'taskmanager_outbox';
 export const CACHED_TASKS_KEY = 'taskmanager_cached_tasks';
+export const SCRATCHPAD_STORAGE_KEY = 'tm_scratchpad';
+export const API_CACHE_NAME = 'api-tasks-cache';
 
 let isSyncing = false;
 
@@ -111,12 +113,19 @@ export const enqueueMutation = (action) => {
   const { type, payload, tempId, taskId } = action;
   const queue = getOutbox();
 
-  // Optimization 1: Deleting a task that was created offline and never synced
+  // Optimization 1: Deleting a task that was created offline and never synced cancels locally;
+  // deleting a server-backed task prunes redundant prior UPDATEs for the same taskId.
   if (type === 'DELETE') {
     const targetId = taskId || tempId;
     if (isTempId(targetId)) {
       removeByTempId(targetId);
       return { cancelled: true, targetId };
+    }
+    for (let i = queue.length - 1; i >= 0; i--) {
+      const existing = queue[i];
+      if ((existing.taskId === targetId || existing.tempId === targetId) && existing.type === 'UPDATE') {
+        queue.splice(i, 1);
+      }
     }
   }
 
@@ -191,7 +200,83 @@ export const setCachedTasks = (tasks) => {
 };
 
 /**
+ * Clear user-scoped offline queues, cached task snapshots, scratchpad notes,
+ * and Workbox runtime task cache on session termination to prevent multi-tenant leaks.
+ */
+export const clearOfflineStorage = () => {
+  try {
+    localStorage.removeItem(OUTBOX_STORAGE_KEY);
+    localStorage.removeItem(CACHED_TASKS_KEY);
+    localStorage.removeItem(SCRATCHPAD_STORAGE_KEY);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('taskmanager:outbox-updated', { detail: { count: 0 } }));
+    }
+  } catch (err) {
+    console.error('Failed to clear offline localStorage:', err);
+  }
+
+  if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
+    caches.delete(API_CACHE_NAME).catch(() => {});
+  }
+};
+
+/**
+ * Determine whether an error during outbox replay is transient and should pause
+ * the queue rather than permanently ejecting the user's mutation.
+ */
+export const isRetryableSyncError = (error) => {
+  if (isNetworkError(error)) return true;
+  const status = error?.response?.status;
+  if (!status) return false;
+  return status >= 500 || status === 429 || status === 408 || status === 401;
+};
+
+/**
+ * Persist a tempId -> serverId translation across remaining queued outbox mutations
+ * and cached tasks so partial replay failures never strand subsequent operations on temp IDs.
+ */
+const commitCreatedTempId = (opId, tempId, serverTask) => {
+  const realId = serverTask?.id;
+  const latestQueue = getOutbox();
+  const stillQueued = latestQueue.some(item => item.id === opId);
+
+  if (!stillQueued) {
+    // Draft was deleted locally while CREATE was in flight; clean up orphan on server.
+    if (realId) {
+      enqueueMutation({ type: 'DELETE', taskId: realId });
+    }
+    return;
+  }
+
+  const nextQueue = latestQueue
+    .filter(item => item.id !== opId)
+    .map(item =>
+      item.taskId === tempId || item.tempId === tempId
+        ? {
+            ...item,
+            taskId: item.taskId === tempId ? realId : item.taskId,
+            tempId: item.tempId === tempId ? undefined : item.tempId
+          }
+        : item
+    );
+  saveOutbox(nextQueue);
+
+  const cached = getCachedTasks();
+  if (cached.length > 0) {
+    const nextCache = cached.map(t =>
+      t.id === tempId
+        ? { ...serverTask, ...t, id: realId, _isOffline: false }
+        : t
+    );
+    setCachedTasks(nextCache);
+  }
+};
+
+/**
  * Replay all pending operations in FIFO order with temporary ID mapping.
+ * 
+ * Guarantees concurrency safety with an `isSyncing` mutex lock.
+ * Stops cleanly if a network or transient server error occurs mid-queue.
  * 
  * @param {object} taskService - Instance of taskService providing createTask, updateTask, deleteTask
  * @param {object} callbacks - Optional callbacks: { onSyncStart, onSyncProgress, onSyncComplete, onError }
@@ -223,10 +308,15 @@ export const replayOutbox = async (taskService, callbacks = {}) => {
       const targetId = tempIdMap[op.taskId] || op.taskId;
 
       try {
+        let alreadyDequeued = false;
         if (op.type === 'CREATE') {
           const result = await taskService.createTask(op.payload);
-          if (op.tempId && result?.task?.id) {
-            tempIdMap[op.tempId] = result.task.id;
+          const serverTask = result?.task || result;
+          const realId = serverTask?.id;
+          if (op.tempId && realId) {
+            tempIdMap[op.tempId] = realId;
+            commitCreatedTempId(op.id, op.tempId, serverTask);
+            alreadyDequeued = true;
           }
         } else if (op.type === 'UPDATE') {
           await taskService.updateTask(targetId, op.payload);
@@ -241,19 +331,21 @@ export const replayOutbox = async (taskService, callbacks = {}) => {
           }
         }
 
-        // Successfully executed: remove from outbox
-        dequeueMutation(op.id);
+        // Successfully executed: remove from outbox (unless CREATE already committed atomically)
+        if (!alreadyDequeued) {
+          dequeueMutation(op.id);
+        }
         processedCount++;
         callbacks.onSyncProgress?.({ op, remaining: getOutbox().length, tempIdMap });
 
       } catch (opErr) {
-        // If network error occurred: stop drain and keep remaining queue for next reconnection
-        if (isNetworkError(opErr)) {
-          console.warn('Network error during outbox replay, pausing queue drain:', opErr.message);
+        // Retryable network or transient server failure (5xx/429/408/401): pause queue drain cleanly
+        if (isRetryableSyncError(opErr)) {
+          console.warn('Transient error during outbox replay, pausing queue drain:', opErr?.message || opErr);
           break;
         }
 
-        // If client / validation error (HTTP 400, 422, etc.):
+        // Permanent client / validation error (HTTP 400, 403, 404 on update, 422, etc.):
         // Eject bad operation from queue so it doesn't block the rest of the queue indefinitely
         console.error(`Non-retryable error during ${op.type} (opId: ${op.id}):`, opErr);
         dequeueMutation(op.id);
