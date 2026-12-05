@@ -1,0 +1,6 @@
+[Unit]
+Description=Task Manager Pro nightly SQLite backup
+
+[Service]
+Type=oneshot
+ExecStart=/home/hassan/Documents/Hassan/coding_projects/task-manager-pro/deploy/backup/backup-sqlite.sh

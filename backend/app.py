@@ -6,6 +6,7 @@ from config import Config
 from auth import auth
 from routes import tasks
 from sqlalchemy import text
+from pathlib import Path
 import os
 
 def create_app(test_config=None):
@@ -271,6 +272,35 @@ def create_app(test_config=None):
                 'subtasks_delete': 'DELETE /api/tasks/<id>/subtasks/<subtask_id>'
             }
         }), 200
+
+    @app.route('/api/health', methods=['GET'])
+    def health():
+        """Unauthenticated health probe verifying SQLite/DB connectivity and release revision."""
+        revision = os.environ.get('APP_REVISION', '').strip()
+        if not revision:
+            rev_file = Path(__file__).resolve().parent.parent / 'REVISION'
+            try:
+                if rev_file.is_file():
+                    revision = rev_file.read_text(encoding='utf-8').strip()
+            except OSError:
+                revision = ''
+        if not revision:
+            revision = 'unknown'
+
+        try:
+            db.session.execute(text('SELECT 1'))
+            return jsonify({
+                'status': 'ok',
+                'db': 'ok',
+                'revision': revision,
+            }), 200
+        except Exception:
+            db.session.rollback()
+            return jsonify({
+                'status': 'error',
+                'db': 'error',
+                'revision': revision,
+            }), 503
 
     @app.errorhandler(404)
     def handle_not_found(e):

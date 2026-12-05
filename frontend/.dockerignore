@@ -1,5 +1,10 @@
 node_modules
 dist
-.env.local
+dist_old
+coverage
+.env*
 .git
 .gitignore
+Dockerfile
+.dockerignore
+*.md
