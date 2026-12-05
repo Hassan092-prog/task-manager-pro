@@ -23,7 +23,7 @@ ENV PORT=5001 \
 
 EXPOSE 5001
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:5001/ || exit 1
 
-CMD ["gunicorn", "--workers", "2", "--bind", "0.0.0.0:5001", "wsgi:app"]
+CMD ["sh", "-c", "python -c 'from app import create_app; create_app()' && exec gunicorn --workers 2 --bind 0.0.0.0:5001 wsgi:app"]
