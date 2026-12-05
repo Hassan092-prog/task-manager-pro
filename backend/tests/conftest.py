@@ -10,17 +10,13 @@ from models import db
 
 @pytest.fixture
 def app():
-    os.environ['DATABASE_URL'] = 'sqlite:///:memory:'
-    os.environ['SECRET_KEY'] = 'test-secret-key-12345-super-secure-32bytes-min'
-    os.environ['JWT_SECRET_KEY'] = 'test-jwt-secret-key-67890-secure-32bytes-min'
-    
-    flask_app = create_app()
-    flask_app.config.update({
+    test_config = {
         'TESTING': True,
         'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:',
         'JWT_SECRET_KEY': 'test-jwt-secret-key-67890-secure-32bytes-min',
         'SECRET_KEY': 'test-secret-key-12345-super-secure-32bytes-min'
-    })
+    }
+    flask_app = create_app(test_config)
 
     with flask_app.app_context():
         db.create_all()
