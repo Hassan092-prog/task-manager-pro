@@ -209,6 +209,7 @@ __marimo__/
 # Node dependencies
 node_modules/
 */node_modules/
+frontend/dist_old/
 
 # Local screenshots & media
 Screenshot*.png

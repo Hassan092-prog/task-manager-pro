@@ -1,0 +1,28 @@
+[Unit]
+Description=Task Manager Pro Backend API Service
+After=network.target
+
+[Service]
+Type=simple
+User=hassan
+Group=hassan
+WorkingDirectory=/home/hassan/Documents/Hassan/coding_projects/task-manager-pro/backend
+EnvironmentFile=/home/hassan/Documents/Hassan/coding_projects/task-manager-pro/backend/.env
+
+# Pre-initialize SQLite schema before Gunicorn forks workers
+ExecStartPre=/home/hassan/Documents/Hassan/coding_projects/task-manager-pro/backend/venv/bin/python -c "from app import create_app; create_app()"
+
+# Run Gunicorn with 2 workers bound to loopback 127.0.0.1:5001
+ExecStart=/home/hassan/Documents/Hassan/coding_projects/task-manager-pro/backend/venv/bin/gunicorn --workers 2 --bind 127.0.0.1:5001 --access-logfile - --error-logfile - wsgi:app
+
+Restart=always
+RestartSec=5s
+KillMode=mixed
+TimeoutStopSec=10
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
