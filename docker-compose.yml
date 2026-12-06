@@ -12,6 +12,11 @@ x-hardening: &hardening
 services:
   backend:
     <<: *hardening
+    # Resource limits (host: 4 CPUs, 7.6 GB RAM, shared by several projects)
+    cpus: "1.0"
+    mem_limit: 384m
+    memswap_limit: 384m      # no swap beyond the limit
+    pids_limit: 128
     build:
       context: ./backend
     image: task-manager-pro-backend:local
@@ -21,10 +26,14 @@ services:
     volumes:
       - sqlite-data:/app/instance
     # No published port: only the frontend container reaches it (backend:5001)
-    networks: [app]
+    networks: [app, db]
 
   frontend:
     <<: *hardening
+    cpus: "0.5"
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 64
     build:
       context: ./frontend
       args:
@@ -42,6 +51,10 @@ services:
   db:
     image: postgres:16.16-alpine3.24
     profiles: [postgres]
+    cpus: "1.0"
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
     restart: unless-stopped
     user: "70:70"
     cap_drop: [ALL]
@@ -57,11 +70,13 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # No published port: internal network only
-    networks: [app]
+    # No published port; internal-only network, no internet access
+    networks: [db]
 
 networks:
   app: {}
+  db:
+    internal: true           # database can't reach the internet; only backend <-> db
 
 volumes:
   sqlite-data: {}
