@@ -23,15 +23,17 @@ describe('API Service & Axios Interceptors', () => {
     const initialConfig = { headers: {} };
     const modifiedConfig = interceptor.fulfilled(initialConfig);
 
-    expect(modifiedConfig.headers.Authorization).toBe('Bearer valid-test-token-123');
+    expect(modifiedConfig.headers['X-Access-Token']).toBe('Bearer valid-test-token-123');
+    // Authorization stays free for nginx basic auth in front of the app
+    expect(modifiedConfig.headers.Authorization).toBeUndefined();
   });
 
-  it('does not attach Authorization header if access_token is absent', async () => {
+  it('does not attach X-Access-Token header if access_token is absent', async () => {
     const interceptor = api.interceptors.request.handlers[0];
     const initialConfig = { headers: {} };
     const modifiedConfig = interceptor.fulfilled(initialConfig);
 
-    expect(modifiedConfig.headers.Authorization).toBeUndefined();
+    expect(modifiedConfig.headers['X-Access-Token']).toBeUndefined();
   });
 
   it('passes through successful responses unchanged', () => {
@@ -95,7 +97,7 @@ describe('API Service & Axios Interceptors', () => {
     const interceptor = api.interceptors.response.handlers[0];
     const originalRequest = {
       url: '/tasks',
-      headers: { Authorization: 'Bearer stale-token' }
+      headers: { 'X-Access-Token': 'Bearer stale-token' }
     };
     const error401 = {
       config: originalRequest,
@@ -111,11 +113,11 @@ describe('API Service & Axios Interceptors', () => {
       expect.stringContaining('/auth/refresh'),
       {},
       expect.objectContaining({
-        headers: { Authorization: 'Bearer valid-refresh-token' }
+        headers: { 'X-Access-Token': 'Bearer valid-refresh-token' }
       })
     );
     expect(localStorage.getItem('access_token')).toBe('new-refreshed-token');
-    expect(originalRequest.headers.Authorization).toBe('Bearer new-refreshed-token');
+    expect(originalRequest.headers['X-Access-Token']).toBe('Bearer new-refreshed-token');
     expect(apiCallSpy).toHaveBeenCalled();
   });
 
@@ -135,7 +137,7 @@ describe('API Service & Axios Interceptors', () => {
     const interceptor = api.interceptors.response.handlers[0];
     const originalRequest = {
       url: '/tasks',
-      headers: { Authorization: 'Bearer stale-token' }
+      headers: { 'X-Access-Token': 'Bearer stale-token' }
     };
     const error401 = {
       config: originalRequest,

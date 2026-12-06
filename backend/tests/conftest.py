@@ -46,5 +46,5 @@ def register_and_login(client):
             'password': password
         })
         token = login_res.get_json()['access_token']
-        return {'Authorization': f'Bearer {token}'}
+        return {'X-Access-Token': f'Bearer {token}'}
     return _auth

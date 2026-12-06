@@ -66,7 +66,7 @@ def test_cors_preflight_only_for_configured_origin(client):
     ok = client.options('/api/tasks', headers={
         'Origin': ALLOWED,
         'Access-Control-Request-Method': 'POST',
-        'Access-Control-Request-Headers': 'Authorization, Content-Type',
+        'Access-Control-Request-Headers': 'X-Access-Token, Content-Type',
     })
     assert ok.headers.get('Access-Control-Allow-Origin') == ALLOWED
 
@@ -75,3 +75,23 @@ def test_cors_preflight_only_for_configured_origin(client):
         'Access-Control-Request-Method': 'POST',
     })
     assert 'Access-Control-Allow-Origin' not in bad.headers
+
+
+def test_token_is_read_from_x_access_token_not_authorization(client, register_and_login):
+    """Authorization is reserved for nginx basic auth; the JWT travels in X-Access-Token."""
+    headers = register_and_login()
+    token = headers['X-Access-Token']
+
+    ok = client.get('/api/auth/protected', headers={'X-Access-Token': token})
+    assert ok.status_code == 200
+
+    # A basic-auth header alongside the token must not break the request
+    both = client.get('/api/auth/protected', headers={
+        'X-Access-Token': token,
+        'Authorization': 'Basic aGFzc2FuOnNlY3JldA==',
+    })
+    assert both.status_code == 200
+
+    # The same token in Authorization is ignored
+    wrong = client.get('/api/auth/protected', headers={'Authorization': token})
+    assert wrong.status_code == 401

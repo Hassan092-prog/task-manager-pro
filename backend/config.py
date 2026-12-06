@@ -17,6 +17,10 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=int(os.environ.get('JWT_ACCESS_MINUTES', 15)))
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=int(os.environ.get('JWT_REFRESH_DAYS', 30)))
+    # Tokens travel in X-Access-Token ("Bearer <jwt>") so the Authorization header
+    # stays free for nginx basic auth in front of the app.
+    JWT_HEADER_NAME = 'X-Access-Token'
+    JWT_HEADER_TYPE = 'Bearer'
 
     # Self-service sign-up is off unless explicitly enabled (existing accounts still log in)
     ALLOW_REGISTRATION = os.environ.get('ALLOW_REGISTRATION', 'false').strip().lower() in ('1', 'true', 'yes')

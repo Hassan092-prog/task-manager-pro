@@ -24,7 +24,20 @@ Edit `deploy/nginx/taskmanager.alphalabs.nurexia.co.conf`, in the `REAL CLIENT I
 
 Commit the change so the repo matches what is installed.
 
-### 2. Install and enable the site
+### 2. Create the login-protection password file
+The site sits behind nginx basic auth (a second login in front of the app's own).
+`nginx -t` passes without this file, but nobody can get past the login until it exists
+(nginx fails closed). Pick a long, unique password; `htpasswd` asks for it twice and
+stores only a bcrypt hash:
+```bash
+sudo apt install -y apache2-utils
+sudo install -d -m 750 -o root -g www-data /etc/nginx/htpasswd
+sudo htpasswd -B -C 12 -c /etc/nginx/htpasswd/taskmanager hassan
+sudo chown root:www-data /etc/nginx/htpasswd/taskmanager && sudo chmod 640 /etc/nginx/htpasswd/taskmanager
+```
+Leave out `-c` to add more users to the file later, because `-c` replaces the whole file.
+
+### 3. Install and enable the site
 ```bash
 cd ~/Documents/Hassan/coding_projects/task-manager-pro
 sudo cp deploy/nginx/taskmanager.alphalabs.nurexia.co.conf /etc/nginx/sites-available/taskmanager.alphalabs.nurexia.co
@@ -32,7 +45,7 @@ sudo ln -s /etc/nginx/sites-available/taskmanager.alphalabs.nurexia.co /etc/ngin
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 3. Let the front door reach port 80
+### 4. Let the front door reach port 80
 - **Cloudflare Tunnel:** cloudflared connects to `127.0.0.1:80` locally, so ufw needs no change.
 - **WireGuard:** allow port 80 only from the tunnel peer, on the WireGuard interface
   (adjust `wg0` and the peer IP):
@@ -41,20 +54,22 @@ sudo nginx -t && sudo systemctl reload nginx
   ```
 Never open 80/443 to the internet or forward them on the router.
 
-### 4. Verify
+### 5. Verify
 From the server, before the front door is switched over:
 ```bash
-curl -s -H 'Host: taskmanager.alphalabs.nurexia.co' http://127.0.0.1/api/health     # {"db":"ok",...}
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: taskmanager.alphalabs.nurexia.co' http://127.0.0.1/   # 401 (login required)
+curl -s -u hassan -H 'Host: taskmanager.alphalabs.nurexia.co' http://127.0.0.1/api/health   # asks for the password, then {"db":"ok",...}
 curl -sI -H 'Host: tasks.alphalabs.nurexia.co' http://127.0.0.1/x | grep -i location # https://taskmanager.alphalabs.nurexia.co/x
 ```
 After the front door is live, from anywhere:
 ```bash
 curl -sI https://taskmanager.alphalabs.nurexia.co/ | head -1
-curl -s https://taskmanager.alphalabs.nurexia.co/api/health
+curl -s -u hassan https://taskmanager.alphalabs.nurexia.co/api/health
 ```
 Then log in once and check `sudo tail /var/log/nginx/access.log`: the first field must be
 your real public IP, not the tunnel's address. If it shows the tunnel address, the real-IP
 option from step 1 is wrong, and every visitor shares one login rate-limit bucket.
+In the browser you get the basic-auth prompt first, then the app's own login page.
 
 ### Re-checking the config without touching /etc/nginx
 `nginx -t` in a throwaway container, with the same `perip` zone as the server:

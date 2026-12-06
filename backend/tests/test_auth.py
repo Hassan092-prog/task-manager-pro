@@ -118,7 +118,7 @@ def test_protected_route_unauthorized(client):
     assert res.status_code == 401
 
 def test_protected_route_invalid_token(client):
-    res = client.get('/api/auth/protected', headers={'Authorization': 'Bearer invalid.token.payload'})
+    res = client.get('/api/auth/protected', headers={'X-Access-Token': 'Bearer invalid.token.payload'})
     assert res.status_code in [401, 422]
 
 def test_protected_route_authorized(client, register_and_login):
@@ -141,13 +141,13 @@ def test_refresh_token_success(client):
     refresh_token = reg.get_json()['refresh_token']
     
     # Try refresh endpoint
-    res = client.post('/api/auth/refresh', headers={'Authorization': f'Bearer {refresh_token}'})
+    res = client.post('/api/auth/refresh', headers={'X-Access-Token': f'Bearer {refresh_token}'})
     assert res.status_code == 200
     new_data = res.get_json()
     assert 'access_token' in new_data
     
     # Verify new access token grants access to protected routes
-    prot = client.get('/api/auth/protected', headers={'Authorization': f'Bearer {new_data["access_token"]}'})
+    prot = client.get('/api/auth/protected', headers={'X-Access-Token': f'Bearer {new_data["access_token"]}'})
     assert prot.status_code == 200
     assert 'refresher' in prot.get_json()['message']
 
@@ -159,6 +159,6 @@ def test_refresh_token_with_access_token_fails(client):
     })
     access_token = reg.get_json()['access_token']
     # An access token passed where a refresh token is required must fail
-    res = client.post('/api/auth/refresh', headers={'Authorization': f'Bearer {access_token}'})
+    res = client.post('/api/auth/refresh', headers={'X-Access-Token': f'Bearer {access_token}'})
     assert res.status_code == 422
 

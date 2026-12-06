@@ -10,7 +10,7 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers['X-Access-Token'] = `Bearer ${token}`;
   }
   return config;
 });
@@ -22,9 +22,9 @@ const setAuthHeader = (requestConfig, token) => {
   if (!requestConfig) return;
   requestConfig.headers = requestConfig.headers || {};
   if (typeof requestConfig.headers.set === 'function') {
-    requestConfig.headers.set('Authorization', `Bearer ${token}`);
+    requestConfig.headers.set('X-Access-Token', `Bearer ${token}`);
   } else {
-    requestConfig.headers.Authorization = `Bearer ${token}`;
+    requestConfig.headers['X-Access-Token'] = `Bearer ${token}`;
   }
 };
 
@@ -98,14 +98,14 @@ api.interceptors.response.use(
           {},
           {
             headers: {
-              Authorization: `Bearer ${refreshToken}`,
+              'X-Access-Token': `Bearer ${refreshToken}`,
             },
           }
         );
 
         const newAccessToken = data.access_token;
         localStorage.setItem('access_token', newAccessToken);
-        api.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
+        api.defaults.headers.common['X-Access-Token'] = `Bearer ${newAccessToken}`;
         processQueue(null, newAccessToken);
 
         setAuthHeader(originalRequest, newAccessToken);
