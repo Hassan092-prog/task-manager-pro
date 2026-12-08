@@ -17,23 +17,22 @@ from `sites-enabled/`. It relies on shared server files that are **not** in this
 | `/etc/nginx/conf.d/00-hardening.conf` | `perip` rate-limit zone, `server_tokens off` |
 | `/etc/nginx/snippets/alphalabs-tls.conf` | certificate for the edge → server leg (the edges don't verify it) |
 | `/etc/nginx/snippets/alphalabs-edges.conf` | **real client IP**: trusts `X-Forwarded-For` only from the edge peers |
-| `/etc/nginx/htpasswd/taskmanager` | **login protection** users (bcrypt) |
+
+**Login protection** is not in host nginx: the project's `gate` container shows a themed
+unlock page before anything else (see [`../gate/README.md`](../gate/README.md)). Host nginx
+only adds a rate limit on the unlock form.
 
 Switching to Cloudflare Tunnel later means replacing the `alphalabs-edges.conf` include with
 one that uses `real_ip_header CF-Connecting-IP` (trusting cloudflared's address).
 
 All commands below run in the **server SSH window** (`ssh hassan@192.168.1.21`).
 
-## 1. Login-protection password file
-A second login (nginx basic auth) sits in front of the app's own. Without this file `nginx -t`
-still passes, but nobody gets past the login (nginx fails closed). Pick a long, unique password;
-`htpasswd` asks for it twice and stores only a bcrypt hash:
+## 1. Unlock-page password
+Set it once (and whenever you want to change it). No `sudo` needed:
 ```bash
-sudo apt install -y apache2-utils
-sudo htpasswd -B -C 12 -c /etc/nginx/htpasswd/taskmanager hassan
-sudo chown root:www-data /etc/nginx/htpasswd/taskmanager && sudo chmod 640 /etc/nginx/htpasswd/taskmanager
+~/Documents/Hassan/coding_projects/task-manager-pro/deploy/gate/set-password.sh hassan
 ```
-Leave out `-c` to add more users later, because `-c` replaces the whole file.
+Until it's set, the gate fails closed: nobody gets past the unlock page.
 
 ## 2. Install or update the site
 ```bash
@@ -48,11 +47,13 @@ To roll back: `sudo cp ~/taskmanager.nginx.bak /etc/nginx/sites-available/taskma
 ## 3. Verify
 From anywhere (your laptop is fine):
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' https://taskmanager.alphalabs.nurexia.co/            # 401 (login required)
-curl -s -u hassan https://taskmanager.alphalabs.nurexia.co/api/health                          # asks for the password, then {"db":"ok",...}
-curl -sI https://tasks.alphalabs.nurexia.co/x | grep -i location                               # https://taskmanager.alphalabs.nurexia.co/x
+curl -sI https://taskmanager.alphalabs.nurexia.co/app/inbox | grep -iE '^HTTP|^location'     # 302 -> /gate/login?next=/app/inbox
+curl -s -o /dev/null -w '%{http_code}\n' https://taskmanager.alphalabs.nurexia.co/gate/login   # 200 (the unlock page)
+curl -sI https://taskmanager.alphalabs.nurexia.co/api/health | grep -iE '^HTTP|^x-gate'       # 401 + x-gate: login
+curl -sI https://tasks.alphalabs.nurexia.co/x | grep -i location                              # https://taskmanager.alphalabs.nurexia.co/x
 ```
-In the browser you get the basic-auth prompt first, then the app's own login page.
+In the browser you get the themed unlock page first ("Step 1 of 2"), then the app's own
+sign-in page. There is never a browser password popup.
 `sudo tail /var/log/nginx/access.log` should show visitors' public IPs, not `10.74.x.x`
 (the edges); if it shows the edges, the real-IP snippet is wrong and every visitor shares
 one login rate-limit bucket.

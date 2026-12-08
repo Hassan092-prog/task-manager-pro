@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<meta name="robots" content="noindex, nofollow">
+<title>Unlock — Task Manager Pro</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="referrer" content="same-origin">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-app: #09090b; --bg-surface: #18181b; --bg-input: #121215;
+    --border-subtle: #27272a; --border-medium: #3f3f46; --border-focus: #a1a1aa;
+    --text-primary: #f4f4f5; --text-secondary: #a1a1aa; --text-muted: #71717a;
+    --accent-solid: #f4f4f5; --accent-text: #09090b; --brand: #6366f1; --danger: #ef4444;
+    --shadow-overlay: 0 12px 32px -4px rgba(0,0,0,.7);
+    --radius-xs: 4px; --radius-sm: 6px; --radius-lg: 12px;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg-app: #fcfcfc; --bg-surface: #ffffff; --bg-input: #ffffff;
+      --border-subtle: #e4e4e7; --border-medium: #d4d4d8; --border-focus: #71717a;
+      --text-primary: #09090b; --text-secondary: #52525b; --text-muted: #a1a1aa;
+      --accent-solid: #09090b; --accent-text: #ffffff;
+      --shadow-overlay: 0 12px 32px -4px rgba(0,0,0,.12);
+      color-scheme: light;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem; background: var(--bg-app); color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  .gate { width: 100%; max-width: 380px; }
+  .brand { display: flex; align-items: center; gap: .6rem; justify-content: center; margin-bottom: 1.25rem; }
+  .brand svg { width: 28px; height: 28px; }
+  .brand span { font-weight: 700; font-size: .95rem; letter-spacing: -.01em; }
+  .box {
+    background: var(--bg-surface); border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg); padding: 2rem; box-shadow: var(--shadow-overlay);
+  }
+  .step {
+    display: inline-flex; align-items: center; gap: .4rem;
+    font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: .6rem;
+  }
+  .step i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); display: inline-block; }
+  h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; margin-bottom: .3rem; }
+  .sub { font-size: .85rem; color: var(--text-secondary); margin-bottom: 1.75rem; }
+  .error {
+    background: var(--bg-input); border: 1px solid var(--danger); color: var(--danger);
+    padding: .5rem .75rem; border-radius: var(--radius-xs); font-size: .8rem; margin-bottom: 1rem;
+  }
+  .field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1rem; }
+  label { font-size: .75rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+  input[type=text], input[type=password] {
+    background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-primary);
+    padding: .6rem .75rem; border-radius: var(--radius-sm); font: inherit; font-size: .88rem; outline: none;
+    transition: border-color 120ms ease;
+  }
+  input:focus { border-color: var(--border-focus); }
+  .remember { display: flex; align-items: center; gap: .5rem; font-size: .82rem; color: var(--text-secondary); margin: .25rem 0 .75rem; cursor: pointer; }
+  .remember input { accent-color: var(--brand); width: 15px; height: 15px; }
+  button {
+    width: 100%; background: var(--accent-solid); color: var(--accent-text); border: none;
+    padding: .65rem; border-radius: var(--radius-sm); font: inherit; font-size: .88rem; font-weight: 600;
+    cursor: pointer; margin-top: .5rem; transition: opacity 120ms ease;
+  }
+  button:hover { opacity: .9; }
+  .foot { text-align: center; font-size: .78rem; color: var(--text-muted); margin-top: 1.25rem; }
+  .lock { display: inline-flex; align-items: center; gap: .35rem; }
+  .lock svg { width: 13px; height: 13px; }
+</style>
+</head>
+<body>
+  <main class="gate">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#090d16"/>
+        <rect x=".5" y=".5" width="31" height="31" rx="7.5" stroke="#27272a" stroke-opacity=".6"/>
+        <path d="M9 16.5L14 21.5L23 11.5" stroke="#6366f1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Task Manager Pro</span>
+    </div>
+
+    <div class="box">
+      <div class="step"><i></i>Step 1 of 2 · Private workspace</div>
+      <h1>Unlock workspace</h1>
+      <p class="sub">This is a private tool. Unlock it on this device, then sign in to your account.</p>
+
+      {{ERROR}}
+
+      <form method="post" action="/gate/login" autocomplete="on">
+        <input type="hidden" name="next" value="{{NEXT}}">
+        <div class="field">
+          <label for="u">Username</label>
+          <input id="u" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{USERNAME}}" required {{AUTOFOCUS_USER}}>
+        </div>
+        <div class="field">
+          <label for="p">Password</label>
+          <input id="p" name="password" type="password" autocomplete="current-password" placeholder="••••••••••••" required {{AUTOFOCUS_PASS}}>
+        </div>
+        <label class="remember"><input type="checkbox" name="remember" value="1" checked> Keep this device unlocked for 30 days</label>
+        <button type="submit">Unlock</button>
+      </form>
+    </div>
+
+    <p class="foot"><span class="lock">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      Protected access · alphalabs.nurexia.co</span></p>
+  </main>
+</body>
+</html>

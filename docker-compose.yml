@@ -44,6 +44,25 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      gate:
+        condition: service_healthy
+    networks: [app]
+
+  # Unlock gate: themed login wall in front of the whole site (stdlib-only Python).
+  # The frontend nginx checks every request with it (auth_request). No published port.
+  gate:
+    <<: *hardening
+    cpus: "0.25"
+    mem_limit: 96m           # scrypt needs 16 MiB per check
+    memswap_limit: 96m
+    pids_limit: 32
+    build:
+      context: ./gate
+    image: task-manager-pro-gate:local
+    environment:
+      # Only the two gate values from .env (set them with deploy/gate/set-password.sh)
+      GATE_USERS: ${GATE_USERS:-}
+      GATE_SECRET: ${GATE_SECRET:-}
     networks: [app]
 
   # Optional PostgreSQL (docker compose --profile postgres up -d).

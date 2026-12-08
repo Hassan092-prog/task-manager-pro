@@ -121,6 +121,57 @@ describe('API Service & Axios Interceptors', () => {
     expect(apiCallSpy).toHaveBeenCalled();
   });
 
+  it('sends the browser to the unlock page on a gate 401, without touching the app session', async () => {
+    localStorage.setItem('access_token', 'still-valid-token');
+    localStorage.setItem('refresh_token', 'still-valid-refresh');
+
+    const assignMock = vi.fn();
+    const reloadMock = vi.fn();
+    delete window.location;
+    window.location = { pathname: '/app/inbox', search: '?view=week', assign: assignMock, reload: reloadMock };
+    const postSpy = vi.spyOn(axios, 'post');
+
+    const interceptor = api.interceptors.response.handlers[0];
+    const gateError = {
+      config: { url: '/tasks', headers: {} },
+      response: { status: 401, headers: { 'x-gate': 'login' }, data: { error: 'Workspace locked' } }
+    };
+
+    await expect(interceptor.rejected(gateError)).rejects.toEqual(gateError);
+
+    expect(assignMock).toHaveBeenCalledWith('/gate/login?next=/app/inbox?view=week');
+    expect(reloadMock).not.toHaveBeenCalled();
+    expect(postSpy).not.toHaveBeenCalled();             // no token refresh attempt
+    expect(localStorage.getItem('access_token')).toBe('still-valid-token');
+    expect(localStorage.getItem('refresh_token')).toBe('still-valid-refresh');
+  });
+
+  it('goes to the unlock page if the gate locks during a token refresh', async () => {
+    localStorage.setItem('access_token', 'stale-token');
+    localStorage.setItem('refresh_token', 'valid-refresh-token');
+
+    const assignMock = vi.fn();
+    const reloadMock = vi.fn();
+    delete window.location;
+    window.location = { pathname: '/app/today', search: '', assign: assignMock, reload: reloadMock };
+
+    vi.spyOn(axios, 'post').mockRejectedValueOnce({
+      response: { status: 401, headers: { 'x-gate': 'login' } }
+    });
+
+    const interceptor = api.interceptors.response.handlers[0];
+    const error401 = {
+      config: { url: '/tasks', headers: {} },
+      response: { status: 401, data: { msg: 'Token expired' } }
+    };
+
+    await expect(interceptor.rejected(error401)).rejects.toBeDefined();
+
+    expect(assignMock).toHaveBeenCalledWith('/gate/login?next=/app/today');
+    expect(reloadMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem('refresh_token')).toBe('valid-refresh-token');
+  });
+
   it('clears credentials and redirects if refresh request fails', async () => {
     localStorage.setItem('access_token', 'stale-token');
     localStorage.setItem('refresh_token', 'expired-refresh-token');

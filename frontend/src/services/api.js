@@ -49,10 +49,31 @@ const clearSessionAndRedirect = () => {
   }
 };
 
+// The unlock gate (in front of the whole site) answers locked requests with
+// 401 + `X-Gate: login`. That is not an expired app session: keep the app's tokens
+// and send the browser to the unlock page instead of refreshing and reloading.
+export const isGateLocked = (error) => {
+  const res = error?.response;
+  if (!res || res.status !== 401 || !res.headers) return false;
+  const value = typeof res.headers.get === 'function' ? res.headers.get('x-gate') : res.headers['x-gate'];
+  return value === 'login';
+};
+
+export const redirectToGate = () => {
+  if (typeof window === 'undefined' || !window.location) return;
+  const { pathname = '/', search = '' } = window.location;
+  window.location.assign(`/gate/login?next=${pathname}${search}`);
+};
+
 // Intercept expired or invalid tokens (HTTP 401 / 422)
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    if (isGateLocked(error)) {
+      redirectToGate();
+      return Promise.reject(error);
+    }
+
     const originalRequest = error.config;
     const isAuthRoute =
       originalRequest?.url?.includes('/auth/login') ||
@@ -112,6 +133,10 @@ api.interceptors.response.use(
         return api.request(originalRequest);
       } catch (refreshErr) {
         processQueue(refreshErr, null);
+        if (isGateLocked(refreshErr)) {
+          redirectToGate();
+          return Promise.reject(refreshErr);
+        }
         clearSessionAndRedirect();
         return Promise.reject(refreshErr);
       } finally {

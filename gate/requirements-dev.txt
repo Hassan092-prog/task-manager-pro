@@ -1,0 +1,2 @@
+# The gate itself uses only the Python standard library; this is for its tests.
+pytest==9.2.0
