@@ -75,6 +75,7 @@
     cursor: pointer; margin-top: .5rem; transition: opacity 120ms ease;
   }
   button:hover { opacity: .9; }
+  button:disabled { opacity: .6; cursor: progress; }
   .foot { text-align: center; font-size: .78rem; color: var(--text-muted); margin-top: 1.25rem; }
   .lock { display: inline-flex; align-items: center; gap: .35rem; }
   .lock svg { width: 13px; height: 13px; }
@@ -117,5 +118,20 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       Protected access · alphalabs.nurexia.co</span></p>
   </main>
+  <script>
+    (function () {
+      var form = document.querySelector('form');
+      var button = form.querySelector('button');
+      form.addEventListener('submit', function (event) {
+        if (button.disabled) { event.preventDefault(); return; }
+        button.disabled = true;
+        button.textContent = 'Unlocking…';
+      });
+      window.addEventListener('pageshow', function () {
+        button.disabled = false;
+        button.textContent = 'Unlock';
+      });
+    })();
+  </script>
 </body>
 </html>

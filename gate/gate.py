@@ -220,6 +220,15 @@ class GateConfig:
         return cfg
 
 
+def _script_hashes(page: str) -> str:
+    """CSP sources allowing exactly the page's own inline <script> blocks, by hash."""
+    blocks = re.findall(r"<script>(.*?)</script>", page, flags=re.S)
+    return " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(b.encode("utf-8")).digest()).decode() + "'"
+        for b in blocks
+    ) or "'none'"
+
+
 PAGE_HEADERS = {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
@@ -227,7 +236,7 @@ PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
     "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; "
+        "default-src 'none'; script-src " + _script_hashes(TEMPLATE.read_text(encoding="utf-8")) + "; style-src 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src https://fonts.gstatic.com; img-src 'self' data:; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'"
     ),

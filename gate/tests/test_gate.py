@@ -1,5 +1,8 @@
 """Tests for the unlock gate: password hashing, cookie tokens, throttling and the HTTP flow."""
+import base64
+import hashlib
 import http.client
+import re
 import os
 import sys
 import threading
@@ -88,7 +91,7 @@ def test_next_from_query_keeps_raw_uri():
 
 def test_render_page_escapes_values():
     page = gate.render_page(error="<b>bad</b>", username='"><script>', next_path='/x"y').decode()
-    assert "<script>" not in page and "<b>bad</b>" not in page
+    assert '"><script>' not in page and "<b>bad</b>" not in page
     assert "&lt;b&gt;bad&lt;/b&gt;" in page and "&quot;&gt;&lt;script&gt;" in page
     assert "{{" not in page
 
@@ -225,3 +228,13 @@ def test_not_configured_fails_closed():
 def test_unknown_paths_404(server):
     assert request(server, "GET", "/gate/nope")[0] == 404
     assert request(server, "GET", "/gate/health")[0] == 200
+
+
+def test_csp_allows_only_the_pages_own_script():
+    csp = gate.PAGE_HEADERS["Content-Security-Policy"]
+    page = gate.render_page().decode()
+    assert "unsafe-inline' https://fonts" in csp  # styles unchanged
+    script = re.search(r"<script>(.*?)</script>", page, flags=re.S).group(1)
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    assert f"script-src 'sha256-{digest}';" in csp
+    assert "script-src 'unsafe-inline'" not in csp
