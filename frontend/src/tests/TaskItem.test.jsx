@@ -34,7 +34,7 @@ describe('TaskItem component', () => {
   it('renders In Progress badge when task is in_progress and not completed', () => {
     const inProgTask = { ...sampleTask, status: 'in_progress', completed: false };
     render(<TaskItem task={inProgTask} onUpdate={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    expect(screen.getByText('In progress')).toBeInTheDocument();
   });
 
   it('invokes onDelete when delete button is clicked', () => {

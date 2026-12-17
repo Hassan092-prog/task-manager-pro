@@ -30,29 +30,17 @@ describe('DailyCompanion component', () => {
     }
   ];
 
-  it('renders Today Rhythm title and metric tiles', () => {
+  it('leaves the day summary to the page header', () => {
     render(<DailyCompanion tasks={sampleTasks} />);
 
-    expect(screen.getByText("Today's Rhythm")).toBeInTheDocument();
-    expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(screen.getByText('High Priority')).toBeInTheDocument();
-    expect(screen.getByText('Completed')).toBeInTheDocument();
-  });
-
-  it('calculates rhythm percentage factoring both tasks and subtasks', () => {
-    // 2 tasks (1 completed, 1 active) + 2 subtasks (1 completed, 1 active)
-    // Completed numerator = 1 + 1 = 2
-    // Total denominator = 2 + 2 = 4
-    // 2/4 = 50%
-    render(<DailyCompanion tasks={sampleTasks} />);
-
-    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.queryByText("Today's rhythm")).not.toBeInTheDocument();
+    expect(screen.queryByText('50%')).not.toBeInTheDocument();
   });
 
   it('renders project distribution bars and counts', () => {
     render(<DailyCompanion tasks={sampleTasks} />);
 
-    expect(screen.getByText('Projects Focus')).toBeInTheDocument();
+    expect(screen.getByText('Projects')).toBeInTheDocument();
     expect(screen.getByText('Work')).toBeInTheDocument();
     expect(screen.getByText('Personal')).toBeInTheDocument();
   });
@@ -61,7 +49,7 @@ describe('DailyCompanion component', () => {
     const handleSelectDate = vi.fn();
     render(<DailyCompanion tasks={sampleTasks} onSelectDate={handleSelectDate} />);
 
-    expect(screen.getByText('This Week')).toBeInTheDocument();
+    expect(screen.getByText('This week')).toBeInTheDocument();
     expect(screen.getByText('Mon')).toBeInTheDocument();
     expect(screen.getByText('Fri')).toBeInTheDocument();
 
@@ -74,7 +62,7 @@ describe('DailyCompanion component', () => {
   it('persists scratchpad text to localStorage when edited', () => {
     render(<DailyCompanion tasks={sampleTasks} />);
 
-    const textarea = screen.getByPlaceholderText(/jot fleeting thoughts/i);
+    const textarea = screen.getByPlaceholderText('Anything to remember');
     fireEvent.change(textarea, { target: { value: 'Follow up with Sarah on Friday' } });
 
     expect(localStorage.getItem('tm_scratchpad')).toBe('Follow up with Sarah on Friday');

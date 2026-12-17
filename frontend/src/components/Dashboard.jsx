@@ -8,7 +8,10 @@ import NewTaskModal from './NewTaskModal';
 import CommandPalette from './CommandPalette';
 import MobileBottomNav from './MobileBottomNav';
 import StatsDashboard from './StatsDashboard';
+import DayHeader from './DayHeader';
+import AppearancePanel from './AppearancePanel';
 import { useOfflineSync } from '../hooks/useOfflineSync';
+import { useTheme } from '../hooks/useTheme';
 import {
   enqueueMutation,
   generateTempId,
@@ -32,13 +35,15 @@ import {
   IconLogOut,
   IconMenu,
   IconX,
-  IconLayoutList,
   IconLayoutGrid,
   IconPanelRight,
   IconFilter,
   IconDownload,
-  IconTrash
+  IconTrash,
+  IconPalette
 } from './Icons';
+import { dueDateKey } from '../utils/dates';
+import { listProjects, NO_PROJECT } from '../utils/projects';
 
 const Dashboard = ({ onLogout }) => {
   const [tasks, setTasks] = useState([]);
@@ -85,13 +90,8 @@ const Dashboard = ({ onLogout }) => {
     syncToast
   } = useOfflineSync(handleSyncComplete);
 
-  // Daily Companion Panel & Filtering State (default open on >= 1140px, off-canvas on mobile/tablet)
-  const [isCompanionVisible, setIsCompanionVisible] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth >= 1140;
-    }
-    return true;
-  });
+  // Side panel (week, projects, scratchpad): closed by default; the day line lives in the header
+  const [isCompanionVisible, setIsCompanionVisible] = useState(false);
 
   // Global Command Palette state
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -130,23 +130,6 @@ const Dashboard = ({ onLogout }) => {
     }
   };
 
-  const handleSetViewMode = (mode) => {
-    const search = new URLSearchParams(searchParams);
-    if (mode === 'board') {
-      search.delete('view');
-      const searchStr = search.toString() ? `?${search.toString()}` : '';
-      navigate(`/app/board${searchStr}`);
-    } else {
-      if (section === 'board') {
-        const searchStr = search.toString() ? `?${search.toString()}` : '';
-        navigate(`/app/inbox${searchStr}`);
-      } else {
-        search.delete('view');
-        setSearchParams(search);
-      }
-    }
-  };
-
   const handleLogout = () => {
     authService.logout();
     if (onLogout) onLogout();
@@ -162,26 +145,22 @@ const Dashboard = ({ onLogout }) => {
   // Quick Task Creation Inline & Modal State
   const [newTitle, setNewTitle] = useState('');
   const [newPriority, setNewPriority] = useState('medium');
-  const [newCategory, setNewCategory] = useState('Work');
+  const [newCategory, setNewCategory] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
 
-  // Theme Engine
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'dark';
-  });
+  // Appearance: mode and colour, saved to the account
+  const { settings: themeSettings, scheme: theme, updateTheme, toggleScheme: toggleTheme } = useTheme();
+  const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
 
   const searchInputRef = useRef(null);
   const quickInputRef = useRef(null);
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  const openAppearance = () => {
+    setIsProfileOpen(false);
+    setIsMobileMenuOpen(false);
+    setIsAppearanceOpen(true);
   };
 
   useEffect(() => {
@@ -298,8 +277,8 @@ const Dashboard = ({ onLogout }) => {
     const taskPayload = {
       title: newTitle.trim(),
       priority: newPriority,
-      category: newCategory,
-      due_date: newDueDate ? new Date(newDueDate).toISOString() : null
+      category: newCategory.trim() || currentProject || NO_PROJECT,
+      due_date: newDueDate ? new Date(newDueDate).toISOString() : defaultDueDate()
     };
 
     if (!navigator.onLine) {
@@ -330,6 +309,23 @@ const Dashboard = ({ onLogout }) => {
     } finally {
       setIsCreating(false);
     }
+  };
+
+  // Typed on Today with no date picked: due today, so it appears where it was added.
+  // 6 pm, or the next full hour once 6 pm has passed (11:59 pm at the latest), so it isn't late on arrival.
+  const defaultDueDate = () => {
+    if (activeNav !== 'today') return null;
+    const now = new Date();
+    const due = new Date(now);
+    due.setHours(18, 0, 0, 0);
+    if (due <= now) {
+      due.setHours(now.getHours() + 1, 0, 0, 0);
+      if (due.toDateString() !== now.toDateString()) {
+        due.setTime(now.getTime());
+        due.setHours(23, 59, 0, 0);
+      }
+    }
+    return due.toISOString();
   };
 
   const queueOfflineTaskCreation = (taskPayload) => {
@@ -521,6 +517,10 @@ const Dashboard = ({ onLogout }) => {
   };
 
   // Compute Task Counts for Sidebar Nav
+  // Projects are the categories used on the user's own tasks
+  const projects = useMemo(() => listProjects(tasks), [tasks]);
+  const currentProject = activeNav.startsWith('tag:') ? activeNav.replace('tag:', '') : '';
+
   const counts = useMemo(() => {
     const now = new Date();
     const todayStr = now.toDateString();
@@ -580,7 +580,8 @@ const Dashboard = ({ onLogout }) => {
         if (activeNav === 'inbox') {
           if (task.completed) return false;
         } else if (activeNav === 'today') {
-          if (task.completed || !task.due_date) return false;
+          // Today keeps finished tasks (crossed out, at the bottom) so the day reads as a whole
+          if (!task.due_date) return false;
           if (new Date(task.due_date).toDateString() !== todayStr) return false;
         } else if (activeNav === 'upcoming') {
           if (task.completed || !task.due_date) return false;
@@ -595,7 +596,7 @@ const Dashboard = ({ onLogout }) => {
 
       // Date Filter from Companion Week Strip
       if (selectedDateFilter) {
-        if (!task.due_date || !task.due_date.startsWith(selectedDateFilter)) {
+        if (!task.due_date || dueDateKey(task.due_date) !== selectedDateFilter) {
           return false;
         }
       }
@@ -617,6 +618,15 @@ const Dashboard = ({ onLogout }) => {
     });
   }, [tasks, activeNav, viewMode, searchQuery, selectedDateFilter, activeFilterPill]);
 
+  // Today's list reads in time order: open tasks first, then what's done
+  const listTasks = useMemo(() => {
+    if (activeNav !== 'today' || viewMode !== 'list') return filteredTasks;
+    const isDone = (t) => Boolean(t.completed || t.status === 'done');
+    return [...filteredTasks].sort((a, b) =>
+      (isDone(a) - isDone(b)) || (new Date(a.due_date) - new Date(b.due_date))
+    );
+  }, [filteredTasks, activeNav, viewMode]);
+
   // Heading text
   const getNavTitle = () => {
     if (activeNav === 'inbox') return 'Inbox';
@@ -624,8 +634,8 @@ const Dashboard = ({ onLogout }) => {
     if (activeNav === 'upcoming') return 'Upcoming';
     if (activeNav === 'completed') return 'Completed';
     if (activeNav === 'board') return 'Board';
-    if (activeNav === 'stats') return 'Productivity Stats';
-    if (activeNav.startsWith('tag:')) return `# ${activeNav.replace('tag:', '')}`;
+    if (activeNav === 'stats') return 'Stats';
+    if (activeNav.startsWith('tag:')) return activeNav.replace('tag:', '');
     return 'Tasks';
   };
 
@@ -641,13 +651,15 @@ const Dashboard = ({ onLogout }) => {
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       return `Filtered for ${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`;
     }
-    if (activeNav === 'stats') return 'Velocity, Streaks & Insights';
-    if (activeNav === 'board') return `${filteredTasks.length} task${filteredTasks.length === 1 ? '' : 's'} across workflow columns`;
-    if (activeNav === 'today') return `${today} • ${filteredTasks.length} task${filteredTasks.length === 1 ? '' : 's'} due today`;
-    if (activeNav === 'completed') return `${filteredTasks.length} completed task${filteredTasks.length === 1 ? '' : 's'}`;
-    if (activeNav === 'upcoming') return `${filteredTasks.length} scheduled task${filteredTasks.length === 1 ? '' : 's'}`;
-    if (counts.inbox === 0) return `${today} • All caught up`;
-    return `${today} • ${counts.inbox} active task${counts.inbox === 1 ? '' : 's'}`;
+    const n = filteredTasks.length;
+    const plural = n === 1 ? '' : 's';
+    if (activeNav === 'stats') return '';
+    if (n === 0) return '';
+    if (activeNav === 'board') return `${n} task${plural}`;
+    if (activeNav === 'today') return `${today}, ${n} due`;
+    if (activeNav === 'completed') return `${n} finished`;
+    if (activeNav === 'upcoming') return `${n} coming up`;
+    return `${n} open`;
   };
 
   return (
@@ -664,7 +676,7 @@ const Dashboard = ({ onLogout }) => {
       <aside className={`sidebar ${isMobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-brand">
-            <div className="brand-glyph">P</div>
+            <span className="brand-mark" aria-hidden="true"><span /></span>
             <span>Task Manager Pro</span>
           </div>
           {isMobileMenuOpen && (
@@ -680,19 +692,6 @@ const Dashboard = ({ onLogout }) => {
 
         <div className="sidebar-content">
           <div className="sidebar-section">
-            <span className="sidebar-section-title">Views</span>
-            <button
-              type="button"
-              className={`nav-item ${activeNav === 'inbox' ? 'active' : ''}`}
-              onClick={() => handleNavigate('inbox')}
-            >
-              <span className="nav-item-left">
-                <IconInbox size={15} />
-                Inbox
-              </span>
-              <span className="nav-count">{counts.inbox}</span>
-            </button>
-
             <button
               type="button"
               className={`nav-item ${activeNav === 'today' ? 'active' : ''}`}
@@ -702,7 +701,19 @@ const Dashboard = ({ onLogout }) => {
                 <IconCalendar size={15} />
                 Today
               </span>
-              <span className="nav-count">{counts.today}</span>
+              {counts.today > 0 && <span className="nav-count">{counts.today}</span>}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeNav === 'inbox' ? 'active' : ''}`}
+              onClick={() => handleNavigate('inbox')}
+            >
+              <span className="nav-item-left">
+                <IconInbox size={15} />
+                Inbox
+              </span>
+              {counts.inbox > 0 && <span className="nav-count">{counts.inbox}</span>}
             </button>
 
             <button
@@ -714,7 +725,7 @@ const Dashboard = ({ onLogout }) => {
                 <IconClock size={15} />
                 Upcoming
               </span>
-              <span className="nav-count">{counts.upcoming}</span>
+              {counts.upcoming > 0 && <span className="nav-count">{counts.upcoming}</span>}
             </button>
 
             <button
@@ -726,7 +737,7 @@ const Dashboard = ({ onLogout }) => {
                 <IconLayoutGrid size={15} />
                 Board
               </span>
-              <span className="nav-count">{counts.board}</span>
+              {counts.board > 0 && <span className="nav-count">{counts.board}</span>}
             </button>
 
             <button
@@ -738,7 +749,7 @@ const Dashboard = ({ onLogout }) => {
                 <IconCheckCircle size={15} />
                 Completed
               </span>
-              <span className="nav-count">{counts.completed}</span>
+              {counts.completed > 0 && <span className="nav-count">{counts.completed}</span>}
             </button>
 
             <button
@@ -753,27 +764,25 @@ const Dashboard = ({ onLogout }) => {
             </button>
           </div>
 
-          <div className="sidebar-section">
-            <span className="sidebar-section-title">Projects</span>
-            {[
-              { id: 'tag:Work', label: 'Work', color: '#3b82f6' },
-              { id: 'tag:Personal', label: 'Personal', color: '#10b981' },
-              { id: 'tag:Engineering', label: 'Engineering', color: '#8b5cf6' },
-              { id: 'tag:Design', label: 'Design', color: '#f59e0b' }
-            ].map(proj => (
-              <button
-                key={proj.id}
-                type="button"
-                className={`nav-item ${activeNav === proj.id ? 'active' : ''}`}
-                onClick={() => handleNavigate(proj.id)}
-              >
-                <span className="nav-item-left">
-                  <span className="tag-dot" style={{ backgroundColor: proj.color }} />
-                  {proj.label}
-                </span>
-              </button>
-            ))}
-          </div>
+          {projects.length > 0 && (
+            <div className="sidebar-section">
+              <span className="sidebar-section-title">Projects</span>
+              {projects.map(proj => (
+                <button
+                  key={proj.name}
+                  type="button"
+                  className={`nav-item ${activeNav === `tag:${proj.name}` ? 'active' : ''}`}
+                  onClick={() => handleNavigate(`tag:${proj.name}`)}
+                >
+                  <span className="nav-item-left">
+                    <span className="tag-dot" style={{ backgroundColor: proj.color }} />
+                    {proj.name}
+                  </span>
+                  {proj.open > 0 && <span className="nav-count">{proj.open}</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="sidebar-footer">
@@ -845,25 +854,14 @@ const Dashboard = ({ onLogout }) => {
 
               <div className="popover-divider" />
 
-              <div className="popover-section-label">Theme</div>
-              <div className="popover-theme-toggle">
-                <button
-                  type="button"
-                  className={`popover-theme-btn ${theme === 'dark' ? 'active' : ''}`}
-                  onClick={() => setTheme('dark')}
-                >
-                  <IconMoon size={12} />
-                  Dark
-                </button>
-                <button
-                  type="button"
-                  className={`popover-theme-btn ${theme === 'light' ? 'active' : ''}`}
-                  onClick={() => setTheme('light')}
-                >
-                  <IconSun size={12} />
-                  Light
-                </button>
-              </div>
+              <button
+                type="button"
+                className="popover-menu-item"
+                onClick={openAppearance}
+              >
+                <IconPalette size={13} />
+                <span>Appearance</span>
+              </button>
 
               <div className="popover-divider" />
 
@@ -894,8 +892,6 @@ const Dashboard = ({ onLogout }) => {
             >
               <IconMenu size={18} />
             </button>
-            <h1 className="view-heading">{getNavTitle()}</h1>
-            <span className="view-count-badge">{filteredTasks.length}</span>
             {!isOnline && (
               <div className="offline-pill" role="status" aria-live="polite">
                 <span className="offline-dot"></span>
@@ -922,21 +918,6 @@ const Dashboard = ({ onLogout }) => {
           </div>
 
           <div className="topbar-controls">
-            <button
-              type="button"
-              className="btn-command-palette-trigger"
-              onClick={() => {
-                prevFocusRef.current = document.activeElement;
-                setIsPaletteOpen(true);
-              }}
-              title="Command Palette (Ctrl+K / Cmd+K)"
-              aria-label="Open command palette"
-            >
-              <IconSearch size={13} />
-              <span className="command-palette-hint-text">Commands</span>
-              <kbd className="command-palette-kbd">⌘K</kbd>
-            </button>
-
             <div className="search-wrapper desktop-only-search">
               <IconSearch size={14} />
               <input
@@ -944,38 +925,17 @@ const Dashboard = ({ onLogout }) => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search... (/)"
+                placeholder="Search tasks"
                 className="search-field"
               />
-            </div>
-
-            <div className="segmented-view-switch">
-              <button
-                type="button"
-                className={`segment-btn ${viewMode === 'list' ? 'active' : ''}`}
-                onClick={() => handleSetViewMode('list')}
-                title="List View"
-              >
-                <IconLayoutList size={13} />
-                <span className="segment-label">List</span>
-              </button>
-              <button
-                type="button"
-                className={`segment-btn ${viewMode === 'board' ? 'active' : ''}`}
-                onClick={() => handleSetViewMode('board')}
-                title="Kanban Board View"
-              >
-                <IconLayoutGrid size={13} />
-                <span className="segment-label">Board</span>
-              </button>
             </div>
 
             <button
               type="button"
               onClick={() => setIsCompanionVisible(!isCompanionVisible)}
               className={`btn-icon-subtle ${isCompanionVisible ? 'active-icon' : ''}`}
-              title="Toggle Overview & Rhythm"
-              aria-label="Toggle Overview & Rhythm"
+              title="Show or hide the side panel"
+              aria-label="Show or hide the side panel"
             >
               <IconPanelRight size={15} />
             </button>
@@ -996,19 +956,22 @@ const Dashboard = ({ onLogout }) => {
         <div className="workspace-center-row">
           {/* Focused Task Stream Body */}
           <main className="viewport-body">
-            {/* Context Subtitle Bar */}
-            <div className="context-header-bar">
-              <span className="context-subtitle-text">{getSubTitle()}</span>
+            <DayHeader
+              title={getNavTitle()}
+              subtitle={getSubTitle()}
+              isToday={activeNav === 'today' && !selectedDateFilter}
+              tasks={tasks}
+            >
               {selectedDateFilter && (
                 <button
                   type="button"
                   onClick={() => setSelectedDateFilter(null)}
                   className="btn-clear-date-tag"
                 >
-                  Clear date filter ✕
+                  Clear date filter
                 </button>
               )}
-            </div>
+            </DayHeader>
 
             {error && (
               <div className="auth-error-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1033,7 +996,8 @@ const Dashboard = ({ onLogout }) => {
                     type="text"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Add a new task... (Press Enter to save)"
+                    placeholder={activeNav === 'today' ? 'Add a task for today' : 'Add a task'}
+                    aria-label="New task title"
                     className="quick-add-input"
                   />
                 </div>
@@ -1055,17 +1019,19 @@ const Dashboard = ({ onLogout }) => {
                         </select>
                       </div>
 
-                      <select
+                      <input
+                        type="text"
                         value={newCategory}
                         onChange={(e) => setNewCategory(e.target.value)}
-                        className="selector-select"
-                      >
-                        <option value="Work">Work</option>
-                        <option value="Personal">Personal</option>
-                        <option value="Engineering">Engineering</option>
-                        <option value="Design">Design</option>
-                        <option value="General">General</option>
-                      </select>
+                        placeholder={currentProject || 'Project'}
+                        aria-label="Project"
+                        list="project-suggestions"
+                        maxLength={50}
+                        className="selector-select selector-project"
+                      />
+                      <datalist id="project-suggestions">
+                        {projects.map(p => <option key={p.name} value={p.name} />)}
+                      </datalist>
 
                       <div className="date-preset-buttons">
                         <button
@@ -1097,7 +1063,7 @@ const Dashboard = ({ onLogout }) => {
                       disabled={isCreating}
                       className="btn-submit-quick"
                     >
-                      {isCreating ? 'Adding...' : 'Add ↵'}
+                      {isCreating ? 'Adding…' : 'Add task'}
                     </button>
                   </div>
                 )}
@@ -1113,7 +1079,7 @@ const Dashboard = ({ onLogout }) => {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search tasks..."
+                    placeholder="Search tasks"
                     className="mobile-search-input"
                   />
                   {searchQuery && (
@@ -1135,10 +1101,7 @@ const Dashboard = ({ onLogout }) => {
                     { id: 'today', label: 'Today', count: counts.today, icon: <IconCalendar size={12} /> },
                     { id: 'upcoming', label: 'Upcoming', count: counts.upcoming, icon: <IconClock size={12} /> },
                     { id: 'completed', label: 'Done', count: counts.completed, icon: <IconCheckCircle size={12} /> },
-                    { id: 'tag:Work', label: 'Work', dot: '#3b82f6' },
-                    { id: 'tag:Personal', label: 'Personal', dot: '#10b981' },
-                    { id: 'tag:Engineering', label: 'Engineering', dot: '#8b5cf6' },
-                    { id: 'tag:Design', label: 'Design', dot: '#f59e0b' }
+                    ...projects.map(p => ({ id: `tag:${p.name}`, label: p.name, dot: p.color }))
                   ].map(nav => (
                     <button
                       key={nav.id}
@@ -1149,7 +1112,7 @@ const Dashboard = ({ onLogout }) => {
                       {nav.icon && <span className="mobile-nav-chip-icon">{nav.icon}</span>}
                       {nav.dot && <span className="tag-dot" style={{ backgroundColor: nav.dot }} />}
                       <span>{nav.label}</span>
-                      {typeof nav.count === 'number' && (
+                      {nav.count > 0 && (
                         <span className="mobile-nav-chip-count">{nav.count}</span>
                       )}
                     </button>
@@ -1163,19 +1126,18 @@ const Dashboard = ({ onLogout }) => {
               <div className="quick-filter-strip">
                 {[
                   { id: 'all', label: 'All' },
-                  { id: 'urgent', label: '🔴 Urgent' },
-                  { id: 'high', label: '🟠 High' },
-                  { id: 'Work', label: 'Work' },
-                  { id: 'Personal', label: 'Personal' },
-                  { id: 'Engineering', label: 'Engineering' },
-                  { id: 'Design', label: 'Design' }
+                  { id: 'urgent', label: 'Urgent', prio: 'urgent' },
+                  { id: 'high', label: 'High', prio: 'high' },
+                  ...(currentProject ? [] : projects.map(p => ({ id: p.name, label: p.name })))
                 ].map(pill => (
                   <button
                     key={pill.id}
                     type="button"
                     className={`filter-pill-btn ${activeFilterPill === pill.id ? 'active' : ''}`}
                     onClick={() => setActiveFilterPill(activeFilterPill === pill.id ? 'all' : pill.id)}
+                    aria-pressed={activeFilterPill === pill.id}
                   >
+                    {pill.prio && <span className={`prio-dot-indicator prio-dot-${pill.prio}`} aria-hidden="true" />}
                     {pill.label}
                   </button>
                 ))}
@@ -1187,11 +1149,11 @@ const Dashboard = ({ onLogout }) => {
               <StatsDashboard tasks={tasks} />
             ) : loading && tasks.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                Loading workspace...
+                Loading your tasks…
               </div>
             ) : (
               <TaskList
-                tasks={filteredTasks}
+                tasks={listTasks}
                 onUpdateTask={handleUpdateTask}
                 onDeleteTask={handleDeleteTask}
                 viewMode={viewMode}
@@ -1236,7 +1198,16 @@ const Dashboard = ({ onLogout }) => {
         isOpen={isTaskModalOpen}
         onClose={() => setIsTaskModalOpen(false)}
         onSubmit={handleModalCreateTask}
-        defaultCategory={activeNav.startsWith('tag:') ? activeNav.replace('tag:', '') : 'Work'}
+        defaultCategory={currentProject || NO_PROJECT}
+        projects={projects.map(p => p.name)}
+      />
+
+      <AppearancePanel
+        isOpen={isAppearanceOpen}
+        onClose={() => setIsAppearanceOpen(false)}
+        settings={themeSettings}
+        scheme={theme}
+        onChange={updateTheme}
       />
 
       {/* Global Command Palette (Cmd+K / Ctrl+K) */}
@@ -1252,6 +1223,7 @@ const Dashboard = ({ onLogout }) => {
         navigate={handleNavigate}
         onToggleCompanion={() => setIsCompanionVisible(v => !v)}
         onToggleTheme={toggleTheme}
+        onOpenAppearance={openAppearance}
         onNewTask={() => setIsTaskModalOpen(true)}
         onClearCompleted={handleClearCompleted}
         theme={theme}

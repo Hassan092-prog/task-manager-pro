@@ -134,7 +134,7 @@ def test_verify_without_cookie_is_401(server):
 def test_login_page_is_served_with_security_headers(server):
     status, headers, body = request(server, "GET", "/gate/login?next=/app/inbox")
     assert status == 200
-    assert "Unlock workspace" in body and 'value="/app/inbox"' in body
+    assert "Unlock this device" in body and 'value="/app/inbox"' in body
     assert "frame-ancestors 'none'" in headers["content-security-policy"]
     assert headers["cache-control"] == "no-store"
     assert "www-authenticate" not in headers

@@ -5,15 +5,15 @@ import Register from './components/Register';
 import Dashboard from './components/Dashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 import GuestRoute from './components/GuestRoute';
+import { applyTheme, loadLocalTheme } from './utils/theme';
 import './App.css';
 
 function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Sync theme on initial boot
-    const savedTheme = localStorage.getItem('theme') || 'dark';
-    document.documentElement.setAttribute('data-theme', savedTheme);
+    // Show this browser's saved appearance before any page renders
+    applyTheme(loadLocalTheme());
     setLoading(false);
   }, []);
 
@@ -28,7 +28,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/app/inbox" replace />} />
+        <Route path="/" element={<Navigate to="/app/today" replace />} />
         
         <Route 
           path="/login" 
@@ -50,7 +50,7 @@ function App() {
 
         <Route 
           path="/app" 
-          element={<Navigate to="/app/inbox" replace />} 
+          element={<Navigate to="/app/today" replace />} 
         />
 
         <Route 

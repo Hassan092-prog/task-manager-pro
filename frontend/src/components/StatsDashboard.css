@@ -40,11 +40,9 @@
 }
 
 .stats-kpi-label {
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .stats-kpi-icon {
@@ -52,11 +50,11 @@
 }
 
 .stats-kpi-icon.icon-emerald {
-  color: #10b981;
+  color: var(--done-text);
 }
 
 .stats-kpi-icon.icon-indigo {
-  color: #6366f1;
+  color: var(--accent-solid);
 }
 
 .stats-streak-flame {
@@ -68,7 +66,7 @@
   font-size: 1.85rem;
   font-weight: 700;
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-display);
   letter-spacing: -0.03em;
   line-height: 1.1;
   display: flex;
@@ -101,22 +99,23 @@
   border: 1px solid var(--border-subtle);
   font-size: 0.7rem;
   font-weight: 600;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   color: var(--text-secondary);
 }
 
 .stats-kpi-pill.success {
-  background-color: rgba(16, 185, 129, 0.12);
-  border-color: rgba(16, 185, 129, 0.25);
-  color: #10b981;
+  background-color: color-mix(in srgb, var(--done) 22%, transparent);
+  border-color: color-mix(in srgb, var(--done) 22%, transparent);
+  color: var(--done-text);
 }
 
 /* Common Section Card Style */
 .stats-section-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md, 8px);
-  padding: 1.25rem 1.5rem;
+  background-color: transparent;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  padding: 1.25rem 0;
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
@@ -136,15 +135,16 @@
 }
 
 .stats-card-title {
-  font-size: 1rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
   color: var(--text-primary);
   letter-spacing: -0.01em;
   margin: 0;
 }
 
 .stats-card-subtitle {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
   margin: 0;
 }
@@ -162,7 +162,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--accent-solid, #6366f1);
+  background-color: var(--accent-solid, var(--accent-solid));
 }
 
 /* 14-Day Velocity SVG Chart */
@@ -190,7 +190,7 @@
 }
 
 .chart-polyline {
-  stroke: var(--accent-solid, #6366f1);
+  stroke: var(--accent-solid, var(--accent-solid));
   stroke-width: 2.25;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -198,7 +198,7 @@
 
 .chart-data-node {
   fill: var(--bg-surface, #121316);
-  stroke: var(--accent-solid, #6366f1);
+  stroke: var(--accent-solid, var(--accent-solid));
   stroke-width: 2;
   cursor: pointer;
   transition: r 120ms ease, fill 120ms ease;
@@ -206,21 +206,21 @@
 }
 
 .chart-data-node.has-data {
-  fill: var(--accent-solid, #6366f1);
+  fill: var(--accent-solid, var(--accent-solid));
 }
 
 .chart-data-node.is-hovered,
 .chart-data-node:focus {
   r: 6;
   fill: #ffffff;
-  stroke: var(--accent-solid, #6366f1);
+  stroke: var(--accent-solid, var(--accent-solid));
   stroke-width: 3;
 }
 
 .chart-axis-label {
   fill: var(--text-muted, #71717a);
   font-size: 10px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-weight: 500;
 }
 
@@ -242,7 +242,7 @@
 .tooltip-date {
   font-size: 0.68rem;
   color: var(--text-muted);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   margin-bottom: 2px;
 }
 
@@ -252,7 +252,7 @@
 }
 
 .tooltip-count strong {
-  color: var(--accent-solid, #6366f1);
+  color: var(--accent-solid, var(--accent-solid));
   font-weight: 700;
 }
 
@@ -290,7 +290,7 @@
 
 .category-bar-counts {
   color: var(--text-muted);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 0.72rem;
 }
 
@@ -304,25 +304,25 @@
 
 .category-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #6366f1 0%, #10b981 100%);
+  background: var(--accent-solid);
   border-radius: 3px;
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .category-progress-fill.prio-fill-urgent {
-  background: #ef4444;
+  background: var(--prio-urgent);
 }
 
 .category-progress-fill.prio-fill-high {
-  background: #f59e0b;
+  background: var(--prio-high);
 }
 
 .category-progress-fill.prio-fill-medium {
-  background: #3b82f6;
+  background: var(--prio-medium);
 }
 
 .category-progress-fill.prio-fill-low {
-  background: #10b981;
+  background: var(--done-text);
 }
 
 /* Priority Stat Tiles */
@@ -358,7 +358,7 @@
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
 }
 
 .priority-tile-total {
@@ -395,3 +395,21 @@
   }
 }
 
+
+/* Summary: a few plain lines in place of KPI tiles */
+.stats-summary {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+}
+.stats-summary strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}

@@ -73,6 +73,15 @@ export const IconX = ({ size = 16, className = "" }) => (
   </svg>
 );
 
+export const IconPalette = ({ size = 16, className = "" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3.5-3.6 3.5h-2.1a1.8 1.8 0 0 0-1.3 3.1A1.9 1.9 0 0 1 12 22z" />
+    <circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="10.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="15.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 export const IconSun = ({ size = 16, className = "" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <circle cx="12" cy="12" r="4" />

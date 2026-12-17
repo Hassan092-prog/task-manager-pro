@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authService } from '../services/auth';
+import { adoptAccountTheme } from '../utils/theme';
+import AuthLayout from './AuthLayout';
 
 const Register = ({ onRegister, switchToLogin }) => {
   const [formData, setFormData] = useState({
@@ -45,8 +47,9 @@ const Register = ({ onRegister, switchToLogin }) => {
         localStorage.setItem('refresh_token', result.refresh_token);
       }
       localStorage.setItem('user', JSON.stringify(result.user));
+      adoptAccountTheme(result.user?.theme);
       if (onRegister) onRegister(result.user);
-      navigate('/app/inbox', { replace: true });
+      navigate('/app/today', { replace: true });
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed.');
     } finally {
@@ -55,92 +58,92 @@ const Register = ({ onRegister, switchToLogin }) => {
   };
 
   return (
-    <div className="auth-container">
-      <div className="auth-box">
-        <div className="auth-box-header">
-          <h1>Create account</h1>
-          <p>Get started with Task Manager Pro</p>
+    <AuthLayout lede="Create your account to start planning your days.">
+      {error && (
+        <div className="auth-error-banner" role="alert">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit}>
+        <div className="auth-field">
+          <label htmlFor="register-username">Username</label>
+          <input
+            id="register-username"
+            type="text"
+            name="username"
+            value={formData.username}
+            onChange={handleChange}
+            placeholder="hassan"
+            autoComplete="username"
+            className="auth-input"
+            required
+            autoFocus
+          />
         </div>
 
-        {error && (
-          <div className="auth-error-banner">
-            {error}
-          </div>
-        )}
+        <div className="auth-field">
+          <label htmlFor="register-email">Email</label>
+          <input
+            id="register-email"
+            type="email"
+            name="email"
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="name@example.com"
+            autoComplete="email"
+            className="auth-input"
+            required
+          />
+        </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="auth-field">
-            <label>Username</label>
-            <input
-              type="text"
-              name="username"
-              value={formData.username}
-              onChange={handleChange}
-              placeholder="e.g. hassan"
-              className="auth-input"
-              required
-              autoFocus
-            />
-          </div>
+        <div className="auth-field">
+          <label htmlFor="register-password">Password</label>
+          <input
+            id="register-password"
+            type="password"
+            name="password"
+            value={formData.password}
+            onChange={handleChange}
+            placeholder="At least 6 characters"
+            autoComplete="new-password"
+            className="auth-input"
+            required
+          />
+        </div>
 
-          <div className="auth-field">
-            <label>Email</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="name@domain.com"
-              className="auth-input"
-              required
-            />
-          </div>
+        <div className="auth-field">
+          <label htmlFor="register-confirmPassword">Confirm password</label>
+          <input
+            id="register-confirmPassword"
+            type="password"
+            name="confirmPassword"
+            value={formData.confirmPassword}
+            onChange={handleChange}
+            autoComplete="new-password"
+            className="auth-input"
+            required
+          />
+        </div>
 
-          <div className="auth-field">
-            <label>Password</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="Min. 6 characters"
-              className="auth-input"
-              required
-            />
-          </div>
+        <button type="submit" disabled={loading} className="auth-submit-btn">
+          {loading ? 'Creating account…' : 'Create account'}
+        </button>
+      </form>
 
-          <div className="auth-field">
-            <label>Confirm Password</label>
-            <input
-              type="password"
-              name="confirmPassword"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              placeholder="Re-enter password"
-              className="auth-input"
-              required
-            />
-          </div>
-
-          <button type="submit" disabled={loading} className="auth-submit-btn">
-            {loading ? 'Registering...' : 'Register'}
+      <p className="auth-switch-text">
+        Already have an account?
+        {switchToLogin ? (
+          <button type="button" onClick={switchToLogin} className="auth-switch-btn">
+            Sign in
           </button>
-        </form>
-
-        <p className="auth-switch-text">
-          Already have an account?
-          {switchToLogin ? (
-            <button type="button" onClick={switchToLogin} className="auth-switch-btn">
-              Sign in
-            </button>
-          ) : (
-            <Link to="/login" className="auth-switch-btn" style={{ textDecoration: 'none' }}>
-              Sign in
-            </Link>
-          )}
-        </p>
-      </div>
-    </div>
+        ) : (
+          <Link to="/login" className="auth-switch-btn">
+            Sign in
+          </Link>
+        )}
+      </p>
+    </AuthLayout>
   );
 };
 

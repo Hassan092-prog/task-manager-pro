@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import StatsDashboard from '../components/StatsDashboard';
 
 describe('StatsDashboard Component (Phase 9 Analytics)', () => {
@@ -61,27 +61,20 @@ describe('StatsDashboard Component (Phase 9 Analytics)', () => {
     }
   ];
 
-  it('renders summary KPI metric cards correctly', () => {
+  it('sums up progress in plain sentences', () => {
     render(<StatsDashboard tasks={sampleTasks} />);
 
-    // Total completed: 3 out of 5 -> 60% completion rate
-    const compCard = screen.getByTestId('kpi-completed');
-    expect(compCard).toHaveTextContent('3');
-    expect(compCard).toHaveTextContent('60% completion rate');
-    expect(compCard).toHaveTextContent('2 remaining');
-
-    // Total backlog
-    const totalCard = screen.getByTestId('kpi-total');
-    expect(totalCard).toHaveTextContent('5');
+    // 3 of 5 done, 2 open
+    const compLine = screen.getByTestId('kpi-completed');
+    expect(compLine).toHaveTextContent('3 of 5 tasks done, 2 still open.');
 
     // Streak: tasks completed today (Nov 5), yesterday (Nov 4), and Nov 3 -> 3 day streak
-    const streakCard = screen.getByTestId('kpi-streak');
-    expect(streakCard).toHaveTextContent('3 days');
-    expect(streakCard).toHaveTextContent('Active');
+    const streakLine = screen.getByTestId('kpi-streak');
+    expect(streakLine).toHaveTextContent('3 days in a row with something finished.');
 
-    // Velocity: 3 completed tasks in 14 days -> (3 / 14) = 0.2 tasks/day
-    const velocityCard = screen.getByTestId('kpi-velocity');
-    expect(velocityCard).toHaveTextContent('0.2 tasks/day');
+    // Velocity: 3 completed tasks in 14 days -> (3 / 14) = 0.2 a day
+    const velocityLine = screen.getByTestId('kpi-velocity');
+    expect(velocityLine).toHaveTextContent('About 0.2 a day over the last two weeks.');
   });
 
   it('renders 14-day velocity SVG sparkline chart with nodes and date labels', () => {
@@ -126,15 +119,15 @@ describe('StatsDashboard Component (Phase 9 Analytics)', () => {
     const catSection = screen.getByTestId('stats-category-breakdown');
     expect(catSection).toBeInTheDocument();
 
-    expect(screen.getByText('Engineering')).toBeInTheDocument();
-    expect(screen.getByText('2 / 2 (100%)')).toBeInTheDocument();
+    expect(within(catSection).getByText('Engineering')).toBeInTheDocument();
+    expect(within(catSection).getByText('2 of 2 done')).toBeInTheDocument();
 
-    expect(screen.getByText('Design')).toBeInTheDocument();
-    expect(screen.getByText('1 / 1 (100%)')).toBeInTheDocument();
+    expect(within(catSection).getByText('Design')).toBeInTheDocument();
+    expect(within(catSection).getByText('1 of 1 done')).toBeInTheDocument();
 
-    expect(screen.getByText('Work')).toBeInTheDocument();
-    expect(screen.getByText('Personal')).toBeInTheDocument();
-    expect(screen.getAllByText('0 / 1 (0%)')).toHaveLength(2);
+    expect(within(catSection).getByText('Work')).toBeInTheDocument();
+    expect(within(catSection).getByText('Personal')).toBeInTheDocument();
+    expect(within(catSection).getAllByText('0 of 1 done')).toHaveLength(2);
   });
 
   it('renders priority breakdown tiers', () => {
@@ -152,13 +145,9 @@ describe('StatsDashboard Component (Phase 9 Analytics)', () => {
   it('handles empty task list gracefully with zero-state fallbacks', () => {
     render(<StatsDashboard tasks={[]} />);
 
-    const compCard = screen.getByTestId('kpi-completed');
-    expect(compCard).toHaveTextContent('0');
-    expect(compCard).toHaveTextContent('0% completion rate');
+    expect(screen.getByTestId('kpi-completed')).toHaveTextContent('0 of 0 tasks done.');
+    expect(screen.getByTestId('kpi-streak')).toHaveTextContent('Nothing finished today or yesterday.');
 
-    const streakCard = screen.getByTestId('kpi-streak');
-    expect(streakCard).toHaveTextContent('0 days');
-
-    expect(screen.getByText('No categorized tasks found')).toBeInTheDocument();
+    expect(screen.getByText('No tasks yet')).toBeInTheDocument();
   });
 });

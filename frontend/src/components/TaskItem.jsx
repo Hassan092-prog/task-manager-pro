@@ -9,6 +9,7 @@ import {
   IconChevronDown, 
   IconChevronRight 
 } from './Icons';
+import { toLocalInputValue, formatDueTime } from '../utils/dates';
 
 const TaskItem = ({ task, onUpdate, onDelete }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -20,7 +21,7 @@ const TaskItem = ({ task, onUpdate, onDelete }) => {
   const [editPriority, setEditPriority] = useState(task.priority || 'medium');
   const [editCategory, setEditCategory] = useState(task.category || 'General');
   const [editStatus, setEditStatus] = useState(task.completed ? 'done' : (task.status || 'todo'));
-  const [editDueDate, setEditDueDate] = useState(task.due_date ? task.due_date.substring(0, 16) : '');
+  const [editDueDate, setEditDueDate] = useState(toLocalInputValue(task.due_date));
 
   // Touch Swipe Gesture State
   const [swipeOffset, setSwipeOffset] = useState(0);
@@ -38,7 +39,7 @@ const TaskItem = ({ task, onUpdate, onDelete }) => {
     setEditPriority(task.priority || 'medium');
     setEditCategory(task.category || 'General');
     setEditStatus(task.completed ? 'done' : (task.status || 'todo'));
-    setEditDueDate(task.due_date ? task.due_date.substring(0, 16) : '');
+    setEditDueDate(toLocalInputValue(task.due_date));
     setIsEditing(true);
   };
 
@@ -69,7 +70,7 @@ const TaskItem = ({ task, onUpdate, onDelete }) => {
     setEditPriority(task.priority || 'medium');
     setEditCategory(task.category || 'General');
     setEditStatus(task.completed ? 'done' : (task.status || 'todo'));
-    setEditDueDate(task.due_date ? task.due_date.substring(0, 16) : '');
+    setEditDueDate(toLocalInputValue(task.due_date));
     setIsEditing(false);
   };
 
@@ -118,11 +119,12 @@ const TaskItem = ({ task, onUpdate, onDelete }) => {
     if (isPast && !isToday) {
       return { text: `Overdue (${dateFormatted})`, className: 'date-indicator overdue' };
     }
+    const time = formatDueTime(due);
     if (isToday) {
-      return { text: 'Today', className: 'date-indicator today' };
+      return { text: time ? `Today, ${time}` : 'Today', className: `date-indicator ${isPast && time ? 'overdue' : 'today'}` };
     }
     if (isTomorrow) {
-      return { text: 'Tomorrow', className: 'date-indicator' };
+      return { text: time ? `Tomorrow, ${time}` : 'Tomorrow', className: 'date-indicator' };
     }
     return { text: dateFormatted, className: 'date-indicator' };
   };
@@ -254,7 +256,7 @@ const TaskItem = ({ task, onUpdate, onDelete }) => {
               )}
 
               {task.status === 'in_progress' && !task.completed && (
-                <span className="status-badge in-progress">In Progress</span>
+                <span className="status-badge in-progress">In progress</span>
               )}
 
               {task.category && task.category !== 'General' && (
@@ -324,8 +326,8 @@ const TaskItem = ({ task, onUpdate, onDelete }) => {
                 className="selector-select"
                 aria-label="Edit status"
               >
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
+                <option value="todo">To do</option>
+                <option value="in_progress">In progress</option>
                 <option value="done">Done</option>
               </select>
               <select

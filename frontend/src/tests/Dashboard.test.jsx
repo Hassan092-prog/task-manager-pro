@@ -14,6 +14,13 @@ vi.mock('../services/tasks', () => ({
   }
 }));
 
+vi.mock('../services/theme', () => ({
+  themeService: {
+    get: vi.fn(() => Promise.resolve(null)),
+    save: vi.fn(() => Promise.resolve(null))
+  }
+}));
+
 vi.mock('../services/auth', () => ({
   authService: {
     getCurrentUser: vi.fn(() => ({ username: 'hassan', email: 'hassan@example.com' })),
@@ -133,7 +140,7 @@ describe('Dashboard Component & PWA Offline Resilience', () => {
     );
 
     expect(await screen.findByTestId('stats-dashboard')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: /productivity stats/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /^stats$/i })).toBeInTheDocument();
   });
 
   it('hydrates cached tasks and waits for mount outbox sync before fetching tasks online', async () => {

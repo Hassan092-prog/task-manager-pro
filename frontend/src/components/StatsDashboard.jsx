@@ -1,12 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import {
-  IconCheckCircle,
-  IconBarChart,
-  IconCalendar,
-  IconClock,
-  IconTag,
-  IconFlag
-} from './Icons';
 import './StatsDashboard.css';
 
 const StatsDashboard = ({ tasks = [] }) => {
@@ -131,7 +123,8 @@ const StatsDashboard = ({ tasks = [] }) => {
     // Category Breakdown
     const categoryMap = {};
     tasks.forEach(t => {
-      const cat = (t.category || 'General').trim() || 'General';
+      const raw = (t.category || '').trim();
+      const cat = !raw || raw.toLowerCase() === 'general' ? 'No project' : raw;
       if (!categoryMap[cat]) {
         categoryMap[cat] = { total: 0, completed: 0 };
       }
@@ -201,65 +194,31 @@ const StatsDashboard = ({ tasks = [] }) => {
 
   return (
     <div className="stats-dashboard" data-testid="stats-dashboard">
-      {/* 1. Header Overview & Primary KPI Cards */}
-      <div className="stats-kpi-grid">
-        <div className="stats-kpi-card" data-testid="kpi-completed">
-          <div className="stats-kpi-header">
-            <span className="stats-kpi-label">Completed Tasks</span>
-            <IconCheckCircle size={16} className="stats-kpi-icon icon-emerald" />
-          </div>
-          <div className="stats-kpi-value">{stats.completed}</div>
-          <div className="stats-kpi-subtext">
-            <span>{stats.completionRate}% completion rate</span>
-            <span className="stats-kpi-pill">{stats.pending} remaining</span>
-          </div>
-        </div>
-
-        <div className="stats-kpi-card" data-testid="kpi-streak">
-          <div className="stats-kpi-header">
-            <span className="stats-kpi-label">Daily Streak</span>
-            <span className="stats-streak-flame" aria-hidden="true">⚡</span>
-          </div>
-          <div className="stats-kpi-value">{stats.currentStreak} <span className="stats-kpi-unit">days</span></div>
-          <div className="stats-kpi-subtext">
-            <span>Best record: {stats.bestStreak} days</span>
-            {stats.currentStreak > 0 && <span className="stats-kpi-pill success">Active</span>}
-          </div>
-        </div>
-
-        <div className="stats-kpi-card" data-testid="kpi-velocity">
-          <div className="stats-kpi-header">
-            <span className="stats-kpi-label">14-Day Velocity</span>
-            <IconBarChart size={16} className="stats-kpi-icon icon-indigo" />
-          </div>
-          <div className="stats-kpi-value">{stats.velocityAvg} <span className="stats-kpi-unit">tasks/day</span></div>
-          <div className="stats-kpi-subtext">
-            <span>Past 2 weeks rolling pace</span>
-          </div>
-        </div>
-
-        <div className="stats-kpi-card" data-testid="kpi-total">
-          <div className="stats-kpi-header">
-            <span className="stats-kpi-label">Total Backlog</span>
-            <IconCalendar size={16} className="stats-kpi-icon" />
-          </div>
-          <div className="stats-kpi-value">{stats.total}</div>
-          <div className="stats-kpi-subtext">
-            <span>Across all active workspaces</span>
-          </div>
-        </div>
-      </div>
+      {/* 1. A few plain lines instead of KPI tiles */}
+      <ul className="stats-summary">
+        <li data-testid="kpi-completed">
+          <strong>{stats.completed}</strong> of {stats.total} {stats.total === 1 ? 'task' : 'tasks'} done
+          {stats.total > 0 && <>, {stats.pending} still open</>}.
+        </li>
+        <li data-testid="kpi-streak">
+          {stats.currentStreak > 0 ? (
+            <><strong>{stats.currentStreak}</strong> {stats.currentStreak === 1 ? 'day' : 'days'} in a row with something finished</>
+          ) : (
+            <>Nothing finished today or yesterday</>
+          )}
+          {stats.bestStreak > stats.currentStreak && <>; your best run is {stats.bestStreak} days</>}.
+        </li>
+        <li data-testid="kpi-velocity">
+          About <strong>{stats.velocityAvg}</strong> a day over the last two weeks.
+        </li>
+      </ul>
 
       {/* 2. 14-Day Velocity Sparkline Curve (Pure SVG) */}
       <div className="stats-section-card" data-testid="stats-velocity-chart">
         <div className="stats-card-header">
           <div className="stats-card-title-group">
-            <h2 className="stats-card-title">14-Day Velocity Trend</h2>
-            <p className="stats-card-subtitle">Daily completion volume over the last 14 days</p>
-          </div>
-          <div className="stats-chart-legend">
-            <span className="legend-dot" />
-            <span>Tasks Completed</span>
+            <h2 className="stats-card-title">Tasks finished per day</h2>
+            <p className="stats-card-subtitle">Last 14 days</p>
           </div>
         </div>
 
@@ -356,22 +315,20 @@ const StatsDashboard = ({ tasks = [] }) => {
         <div className="stats-section-card" data-testid="stats-category-breakdown">
           <div className="stats-card-header">
             <div className="stats-card-title-group">
-              <h2 className="stats-card-title">Category Distribution</h2>
-              <p className="stats-card-subtitle">Task volume and completion by tag</p>
+              <h2 className="stats-card-title">By project</h2>
             </div>
-            <IconTag size={16} className="stats-kpi-icon" />
           </div>
 
           <div className="category-bars-list">
             {stats.categoryBreakdown.length === 0 ? (
-              <div className="stats-empty-notice">No categorized tasks found</div>
+              <div className="stats-empty-notice">No tasks yet</div>
             ) : (
               stats.categoryBreakdown.map(cat => (
                 <div key={cat.name} className="category-bar-row">
                   <div className="category-bar-meta">
                     <span className="category-bar-name">{cat.name}</span>
                     <span className="category-bar-counts">
-                      {cat.completed} / {cat.total} ({cat.rate}%)
+                      {cat.completed} of {cat.total} done
                     </span>
                   </div>
                   <div className="category-progress-track">
@@ -390,23 +347,20 @@ const StatsDashboard = ({ tasks = [] }) => {
         <div className="stats-section-card" data-testid="stats-priority-breakdown">
           <div className="stats-card-header">
             <div className="stats-card-title-group">
-              <h2 className="stats-card-title">Priority Breakdown</h2>
-              <p className="stats-card-subtitle">Completion breakdown by urgency tier</p>
+              <h2 className="stats-card-title">By priority</h2>
             </div>
-            <IconFlag size={16} className="stats-kpi-icon" />
           </div>
 
-          <div className="priority-cards-grid">
-            {stats.priorityBreakdown.map(prio => (
-              <div key={prio.priority} className="priority-stat-tile">
-                <div className="priority-tile-header">
-                  <span className={`prio-dot prio-dot-${prio.priority}`} />
-                  <span className="priority-tile-title">
+          <div className="category-bars-list">
+            {stats.priorityBreakdown.filter(prio => prio.total > 0).map(prio => (
+              <div key={prio.priority} className="category-bar-row">
+                <div className="category-bar-meta">
+                  <span className="category-bar-name">
                     {prio.priority.charAt(0).toUpperCase() + prio.priority.slice(1)}
                   </span>
-                </div>
-                <div className="priority-tile-value">
-                  {prio.completed} <span className="priority-tile-total">/ {prio.total}</span>
+                  <span className="category-bar-counts">
+                    {prio.completed} of {prio.total} done
+                  </span>
                 </div>
                 <div className="category-progress-track">
                   <div

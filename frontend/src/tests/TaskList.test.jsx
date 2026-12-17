@@ -104,8 +104,8 @@ describe('TaskList & Kanban Board component', () => {
     );
 
     // Verify all 3 columns exist
-    expect(screen.getByText('To Do')).toBeInTheDocument();
-    expect(screen.getByText('In Progress')).toBeInTheDocument();
+    expect(screen.getByText('To do')).toBeInTheDocument();
+    expect(screen.getByText('In progress')).toBeInTheDocument();
     expect(screen.getByText('Done')).toBeInTheDocument();
 
     const todoCol = screen.getByTestId('board-col-todo');
@@ -216,7 +216,7 @@ describe('TaskList & Kanban Board component', () => {
       />
     );
 
-    expect(screen.getByText('No tasks on board')).toBeInTheDocument();
+    expect(screen.getByText('No tasks yet.')).toBeInTheDocument();
   });
 });
 

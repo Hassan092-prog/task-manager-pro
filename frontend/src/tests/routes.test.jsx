@@ -78,7 +78,7 @@ describe('Route Guards', () => {
       expect(screen.queryByText('App Inbox')).not.toBeInTheDocument();
     });
 
-    it('redirects authenticated users away to /app/inbox', () => {
+    it('redirects authenticated users away to /app/today', () => {
       localStorage.setItem('access_token', 'valid-test-token');
 
       render(
@@ -92,12 +92,12 @@ describe('Route Guards', () => {
                 </GuestRoute>
               }
             />
-            <Route path="/app/inbox" element={<div>App Inbox</div>} />
+            <Route path="/app/today" element={<div>App Today</div>} />
           </Routes>
         </MemoryRouter>
       );
 
-      expect(screen.getByText('App Inbox')).toBeInTheDocument();
+      expect(screen.getByText('App Today')).toBeInTheDocument();
       expect(screen.queryByText('Public Login Screen')).not.toBeInTheDocument();
     });
   });

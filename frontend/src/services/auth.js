@@ -16,6 +16,8 @@ export const authService = {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('user');
+    // A theme change not yet saved belongs to this account, not the next one
+    localStorage.removeItem('theme-pending');
     clearOfflineStorage();
   },
 

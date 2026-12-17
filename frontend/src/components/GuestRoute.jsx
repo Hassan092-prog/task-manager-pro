@@ -6,7 +6,7 @@ const GuestRoute = ({ children }) => {
   const isAuthed = authService.isAuthenticated();
 
   if (isAuthed) {
-    return <Navigate to="/app/inbox" replace />;
+    return <Navigate to="/app/today" replace />;
   }
 
   return children;

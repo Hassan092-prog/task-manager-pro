@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { IconPlus, IconX, IconCalendar, IconTag, IconFlag, IconListTodo } from './Icons';
+import { IconPlus, IconX } from './Icons';
 
 const NewTaskModal = ({ 
   isOpen, 
   onClose, 
   onSubmit, 
-  defaultCategory = 'Work' 
+  defaultCategory = 'General',
+  projects = []
 }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('todo');
   const [priority, setPriority] = useState('medium');
-  const [category, setCategory] = useState(defaultCategory);
+  const [category, setCategory] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [subtasks, setSubtasks] = useState([]);
   const [subtaskInput, setSubtaskInput] = useState('');
@@ -32,7 +33,7 @@ const NewTaskModal = ({
       setDescription('');
       setStatus('todo');
       setPriority('medium');
-      setCategory(defaultCategory);
+      setCategory(defaultCategory === 'General' ? '' : defaultCategory);
       setDueDate('');
       setSubtasks([]);
       setSubtaskInput('');
@@ -119,7 +120,7 @@ const NewTaskModal = ({
         title: title.trim(),
         description: description.trim(),
         priority,
-        category,
+        category: category.trim() || 'General',
         status,
         completed: status === 'done',
         subtasks: finalSubtasks,
@@ -236,7 +237,6 @@ const NewTaskModal = ({
             {/* Checklist / Subtasks Builder */}
             <div className="modal-field">
               <label className="modal-field-label">
-                <IconListTodo size={12} style={{ display: 'inline', marginRight: '4px' }} />
                 Checklist {subtasks.length > 0 && `(${subtasks.length})`}
               </label>
               {subtasks.length > 0 && (
@@ -290,9 +290,9 @@ const NewTaskModal = ({
               </label>
               <div className="modal-chips-row">
                 {[
-                  { id: 'todo', label: '📋 To Do' },
-                  { id: 'in_progress', label: '⚡ In Progress' },
-                  { id: 'done', label: '✅ Done' }
+                  { id: 'todo', label: 'To do' },
+                  { id: 'in_progress', label: 'In progress' },
+                  { id: 'done', label: 'Done' }
                 ].map(s => (
                   <button
                     key={s.id}
@@ -309,15 +309,14 @@ const NewTaskModal = ({
             {/* Priority Selector */}
             <div className="modal-field">
               <label className="modal-field-label">
-                <IconFlag size={12} style={{ display: 'inline', marginRight: '4px' }} />
                 Priority
               </label>
               <div className="modal-chips-row">
                 {[
-                  { id: 'urgent', label: '🔴 Urgent' },
-                  { id: 'high', label: '🟠 High' },
-                  { id: 'medium', label: '🟡 Medium' },
-                  { id: 'low', label: '🔵 Low' }
+                  { id: 'urgent', label: 'Urgent' },
+                  { id: 'high', label: 'High' },
+                  { id: 'medium', label: 'Medium' },
+                  { id: 'low', label: 'Low' }
                 ].map(p => (
                   <button
                     key={p.id}
@@ -333,29 +332,38 @@ const NewTaskModal = ({
 
             {/* Project / Category Selector */}
             <div className="modal-field">
-              <label className="modal-field-label">
-                <IconTag size={12} style={{ display: 'inline', marginRight: '4px' }} />
+              <label className="modal-field-label" htmlFor="new-task-project">
                 Project
               </label>
-              <div className="modal-chips-row">
-                {['Work', 'Personal', 'Engineering', 'Design', 'General'].map(cat => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={`modal-chip ${category === cat ? 'active' : ''}`}
-                    onClick={() => setCategory(cat)}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              <input
+                id="new-task-project"
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="None"
+                maxLength={50}
+                className="modal-text-input"
+              />
+              {projects.length > 0 && (
+                <div className="modal-chips-row">
+                  {projects.map(name => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`modal-chip ${category.trim().toLowerCase() === name.toLowerCase() ? 'active' : ''}`}
+                      onClick={() => setCategory(name)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Due Date */}
             <div className="modal-field">
               <label className="modal-field-label">
-                <IconCalendar size={12} style={{ display: 'inline', marginRight: '4px' }} />
-                Due Date
+                Due date
               </label>
               <div className="modal-date-picker-group">
                 <div className="date-preset-buttons">

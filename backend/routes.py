@@ -7,6 +7,15 @@ import uuid
 
 tasks = Blueprint('tasks', __name__)
 
+
+def parse_due_date(raw):
+    """ISO 8601 string -> naive UTC datetime (how dates are stored). A string without an
+    offset is taken as UTC. Raises ValueError or TypeError on bad input."""
+    value = datetime.fromisoformat(str(raw).replace('Z', '+00:00'))
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
 @tasks.route('/tasks', methods=['GET'])
 @jwt_required()
 def get_tasks():
@@ -65,7 +74,7 @@ def create_task():
         due_date = None
         if data.get('due_date'):
             try:
-                due_date = datetime.fromisoformat(str(data.get('due_date')).replace('Z', '+00:00'))
+                due_date = parse_due_date(data.get('due_date'))
             except (ValueError, TypeError):
                 return jsonify({'error': 'Invalid due date format. Expected ISO 8601 string'}), 400
         
@@ -180,7 +189,7 @@ def update_task(task_id):
         if 'due_date' in data:
             if data['due_date']:
                 try:
-                    task.due_date = datetime.fromisoformat(str(data['due_date']).replace('Z', '+00:00'))
+                    task.due_date = parse_due_date(data['due_date'])
                 except (ValueError, TypeError):
                     return jsonify({'error': 'Invalid due date format. Expected ISO 8601 string'}), 400
             else:

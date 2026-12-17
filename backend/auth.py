@@ -6,6 +6,9 @@ from flask_jwt_extended import (
     jwt_required,
     get_jwt_identity
 )
+import json
+import re
+
 from models import db, User
 
 auth = Blueprint('auth', __name__)
@@ -120,3 +123,41 @@ def protected():
             return jsonify({'error': 'User not found'}), 404
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+# Appearance: one of these modes, and a named colour or a custom #rrggbb.
+THEME_MODES = {'light', 'dark', 'system'}
+THEME_COLORS = {'blue', 'teal', 'green', 'amber', 'rose', 'purple', 'slate', 'brown'}
+HEX_COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+@auth.route('/theme', methods=['GET'])
+@jwt_required()
+def get_theme():
+    user = db.session.get(User, int(get_jwt_identity()))
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    return jsonify({'theme': user.theme_dict()}), 200
+
+
+@auth.route('/theme', methods=['PUT'])
+@jwt_required()
+def save_theme():
+    user = db.session.get(User, int(get_jwt_identity()))
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Expected a JSON object'}), 400
+    mode = data.get('mode')
+    color = data.get('color')
+    if mode not in THEME_MODES:
+        return jsonify({'error': 'mode must be light, dark or system'}), 400
+    if not isinstance(color, str) or not (color in THEME_COLORS or HEX_COLOR.match(color)):
+        return jsonify({'error': 'color must be a named colour or #rrggbb'}), 400
+
+    theme = {'mode': mode, 'color': color.lower()}
+    user.theme = json.dumps(theme)
+    db.session.commit()
+    return jsonify({'theme': theme}), 200

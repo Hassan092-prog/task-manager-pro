@@ -18,7 +18,7 @@ describe('MobileBottomNav Component', () => {
     expect(screen.getByRole('button', { name: /Tasks view/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Kanban board view/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Productivity stats view/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Toggle Daily Rhythm companion/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show or hide your week/i })).toBeInTheDocument();
   });
 
   it('marks Tasks tab as active when activeNav is inbox, today, upcoming, or a project tag', () => {
@@ -97,7 +97,7 @@ describe('MobileBottomNav Component', () => {
     expect(onNavigate).toHaveBeenCalledWith('inbox');
   });
 
-  it('toggles companion drawer when Rhythm tab is clicked', () => {
+  it('toggles companion drawer when the Week tab is clicked', () => {
     const onToggleCompanion = vi.fn();
     render(
       <MobileBottomNav
@@ -108,7 +108,7 @@ describe('MobileBottomNav Component', () => {
       />
     );
 
-    const rhythmTab = screen.getByRole('button', { name: /Toggle Daily Rhythm companion/i });
+    const rhythmTab = screen.getByRole('button', { name: /Show or hide your week/i });
     expect(rhythmTab).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(rhythmTab);

@@ -12,7 +12,8 @@ import {
   IconSun,
   IconMoon,
   IconPanelRight,
-  IconTrash
+  IconTrash,
+  IconPalette
 } from './Icons';
 import './CommandPalette.css';
 
@@ -23,6 +24,7 @@ const CommandPalette = ({
   navigate,
   onToggleCompanion,
   onToggleTheme,
+  onOpenAppearance,
   onNewTask,
   onClearCompleted,
   theme = 'dark'
@@ -148,6 +150,13 @@ const CommandPalette = ({
       icon: theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />,
       perform: () => onToggleTheme()
     },
+    ...(onOpenAppearance ? [{
+      id: 'act-appearance',
+      label: 'Appearance',
+      section: 'Quick Actions',
+      icon: <IconPalette size={15} />,
+      perform: () => onOpenAppearance()
+    }] : []),
     {
       id: 'act-toggle-companion',
       label: 'Toggle Daily Companion Panel',
@@ -162,7 +171,7 @@ const CommandPalette = ({
       icon: <IconTrash size={15} />,
       perform: () => onClearCompleted()
     }
-  ], [theme, onNewTask, onToggleTheme, onToggleCompanion, onClearCompleted]);
+  ], [theme, onNewTask, onToggleTheme, onOpenAppearance, onToggleCompanion, onClearCompleted]);
 
   // Convert tasks into searchable items (max 6 matches, prioritizing active tasks on empty query)
   const taskSearchItems = useMemo(() => {

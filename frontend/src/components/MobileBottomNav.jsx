@@ -68,13 +68,13 @@ const MobileBottomNav = ({
         type="button"
         className={`mobile-nav-tab ${isCompanionVisible ? 'is-active' : ''}`}
         onClick={onToggleCompanion}
-        aria-label="Toggle Daily Rhythm companion"
+        aria-label="Show or hide your week"
         aria-expanded={isCompanionVisible}
       >
         <span className="mobile-nav-icon-wrapper">
           <IconPanelRight size={20} />
         </span>
-        <span className="mobile-nav-label">Rhythm</span>
+        <span className="mobile-nav-label">Week</span>
       </button>
     </nav>
   );

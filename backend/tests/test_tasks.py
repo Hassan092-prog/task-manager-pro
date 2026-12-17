@@ -464,5 +464,27 @@ def test_completed_at_lifecycle_and_serialization(client, register_and_login):
     assert done_task['completed_at'] is not None
 
 
+def test_dates_are_returned_in_utc_with_offset(client, register_and_login):
+    """Browsers read an ISO string without an offset as local time, so every date must carry one."""
+    headers = register_and_login(username='tzuser', email='tz@example.com')
 
+    # 18:00 in India is 12:30 UTC; the same instant must come back, marked as UTC
+    res = client.post('/api/tasks', headers=headers, json={
+        'title': 'Evening task', 'due_date': '2026-12-10T18:00:00+05:30'
+    })
+    assert res.status_code == 201
+    task = res.get_json()['task']
+    assert task['due_date'] == '2026-12-10T12:30:00+00:00'
+    assert task['created_at'].endswith('+00:00')
+
+    res = client.put(f"/api/tasks/{task['id']}", headers=headers, json={
+        'due_date': '2026-12-11T09:15:00Z', 'completed': True
+    })
+    updated = res.get_json()['task']
+    assert updated['due_date'] == '2026-12-11T09:15:00+00:00'
+    assert updated['completed_at'].endswith('+00:00')
+
+    listed = client.get('/api/tasks', headers=headers).get_json()
+    tasks = listed if isinstance(listed, list) else listed.get('tasks', [])
+    assert any(t['due_date'] == '2026-12-11T09:15:00+00:00' for t in tasks)
 

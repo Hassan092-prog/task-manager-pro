@@ -5,15 +5,39 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#090d16" />
+    <meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111727" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="TaskPro" />
-    <meta name="description" content="Task Manager Pro — High-performance, lightweight task manager designed for all devices." />
-    <title>Task Manager Pro — Smart Productivity</title>
+    <meta name="description" content="Plan your day and check things off, on any device." />
+    <title>Task Manager Pro</title>
+    <script>
+      // Paint the saved appearance before the app loads (see src/utils/theme.js)
+      (function () {
+        try {
+          var root = document.documentElement;
+          var saved = JSON.parse(localStorage.getItem('theme-applied') || 'null');
+          var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (!saved) {
+            var legacy = localStorage.getItem('theme');
+            root.setAttribute('data-theme', legacy === 'light' || legacy === 'dark' ? legacy : (dark ? 'dark' : 'light'));
+            return;
+          }
+          var scheme = saved.mode === 'light' || saved.mode === 'dark' ? saved.mode : (dark ? 'dark' : 'light');
+          root.setAttribute('data-theme', scheme);
+          var vars = saved.vars && saved.vars[scheme];
+          if (saved.custom && vars) {
+            for (var name in vars) {
+              if (/^[a-z-]+$/.test(name) && /^#[0-9a-f]{6}$/i.test(vars[name])) root.style.setProperty('--' + name, vars[name]);
+            }
+          }
+        } catch (e) { /* keep the stylesheet's default */ }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="root"></div>

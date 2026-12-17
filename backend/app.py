@@ -53,6 +53,14 @@ def create_app(test_config=None):
                     conn.commit()
         except Exception:
             pass  # Non-SQLite or already migrated
+        try:
+            with db.engine.connect() as conn:
+                user_cols = {row[1] for row in conn.execute(text('PRAGMA table_info("user");')).fetchall()}
+                if user_cols and 'theme' not in user_cols:
+                    conn.execute(text('ALTER TABLE "user" ADD COLUMN theme TEXT;'))
+                    conn.commit()
+        except Exception:
+            pass  # Non-SQLite or already migrated
     
     @app.route('/')
     def home():

@@ -72,7 +72,7 @@
 
 .palette-esc-badge {
   font-size: 0.68rem;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   color: var(--text-muted);
   background: var(--bg-surface-hover);
   border: 1px solid var(--border-subtle);
@@ -102,8 +102,6 @@
 .palette-section-title {
   font-size: 0.68rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--text-muted);
   padding: 0.4rem 1.1rem 0.25rem;
   user-select: none;
@@ -145,7 +143,7 @@
 }
 
 .task-done-icon {
-  color: #10b981 !important;
+  color: var(--done-text) !important;
 }
 
 .palette-item-label {
@@ -171,7 +169,7 @@
 
 .palette-kbd {
   font-size: 0.68rem;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   color: var(--text-muted);
   background: var(--bg-surface-hover);
   border: 1px solid var(--border-subtle);
@@ -216,7 +214,7 @@
 
 .palette-footer-item kbd {
   font-size: 0.68rem;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   padding: 0.1rem 0.3rem;

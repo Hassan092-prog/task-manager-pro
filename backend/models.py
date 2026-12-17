@@ -9,20 +9,42 @@ bcrypt = Bcrypt()
 def utc_now():
     return datetime.now(timezone.utc)
 
+
+def iso_utc(value):
+    """ISO 8601 with an explicit UTC offset. Stored datetimes are UTC; SQLite drops the
+    timezone, so without the offset browsers would read them as local time."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()
+
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password = db.Column(db.String(200), nullable=False)
     created_at = db.Column(db.DateTime, default=utc_now)
+    # Appearance chosen in the app, as JSON: {"mode": ..., "color": ...}; empty until first set
+    theme = db.Column(db.Text, nullable=True)
     tasks = db.relationship('Task', backref='author', lazy=True, cascade='all, delete-orphan')
+
+    def theme_dict(self):
+        if not self.theme:
+            return None
+        try:
+            value = json.loads(self.theme)
+        except (TypeError, ValueError):
+            return None
+        return value if isinstance(value, dict) else None
 
     def to_dict(self):
         return {
             'id': self.id,
             'username': self.username,
             'email': self.email,
-            'created_at': self.created_at.isoformat() if self.created_at else None
+            'created_at': iso_utc(self.created_at),
+            'theme': self.theme_dict()
         }
 
 class Task(db.Model):
@@ -61,9 +83,9 @@ class Task(db.Model):
             'priority': getattr(self, 'priority', 'medium') or 'medium',
             'category': getattr(self, 'category', 'General') or 'General',
             'subtasks': subtasks_val,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if getattr(self, 'updated_at', None) else None,
-            'completed_at': self.completed_at.isoformat() if getattr(self, 'completed_at', None) else None,
-            'due_date': self.due_date.isoformat() if self.due_date else None,
+            'created_at': iso_utc(self.created_at),
+            'updated_at': iso_utc(getattr(self, 'updated_at', None)),
+            'completed_at': iso_utc(getattr(self, 'completed_at', None)),
+            'due_date': iso_utc(self.due_date),
             'user_id': self.user_id
         }
