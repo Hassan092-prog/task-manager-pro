@@ -1,15 +1,18 @@
+// Where the API lives. Docker builds set VITE_API_BASE_URL=/api (same origin, nginx
+// proxies it to the backend); `npm run dev` falls back to port 5001 on this host.
 const getDefaultApiUrl = () => {
   if (typeof window !== 'undefined' && window.location.origin) {
-    // If running in development (e.g. Vite on :5173 or :3000), default to port 5001
+    // Vite dev server: the backend runs separately on port 5001
     if (window.location.port === '5173' || window.location.port === '3000') {
       return `http://${window.location.hostname}:5001/api`;
     }
-    // In production behind Nginx reverse-proxy, use same-origin relative /api
+    // Behind nginx the API is on the same origin
     return '/api';
   }
   return 'http://localhost:5001/api';
 };
 
+// Accept the address with or without a trailing slash or /api
 const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || getDefaultApiUrl();
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '').endsWith('/api')
   ? rawBaseUrl.replace(/\/+$/, '')

@@ -42,10 +42,25 @@ import {
   IconTrash,
   IconPalette
 } from './Icons';
-import { dueDateKey } from '../utils/dates';
+import { dueDateKey, presetDueDate } from '../utils/dates';
 import { listProjects, NO_PROJECT } from '../utils/projects';
 
-const Dashboard = ({ onLogout }) => {
+const SECTIONS = ['inbox', 'today', 'upcoming', 'completed', 'board', 'stats'];
+
+/** The server's own message if it sent one, else the fallback. */
+const errorText = (err, fallback) =>
+  err.response?.data?.error || err.response?.data?.msg || fallback;
+
+/**
+ * The signed-in workspace: sidebar, topbar, the current view and its dialogs.
+ *
+ * - The URL holds the view (/app/today, /app/project/Work) and the search and filters
+ *   (?q=, ?date=, ?filter=), so reload, back and bookmarks work.
+ * - All tasks are loaded once and filtered here.
+ * - Changes show at once, then go to the server. Offline they go into the outbox
+ *   (services/offlineSync.js) and are sent later.
+ */
+const Dashboard = () => {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -54,31 +69,35 @@ const Dashboard = ({ onLogout }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Active Navigation View ('inbox', 'today', 'upcoming', 'completed', 'board', 'stats', or tag name) derived from URL
+  // The current view: one of SECTIONS, or 'tag:<project>'
   const activeNav = useMemo(() => {
     if (projectTag) return `tag:${projectTag}`;
-    if (section && ['inbox', 'today', 'upcoming', 'completed', 'board', 'stats'].includes(section)) {
-      return section;
-    }
-    return 'inbox';
+    return SECTIONS.includes(section) ? section : 'inbox';
   }, [section, projectTag]);
 
-  // View Mode: board if on /app/board or ?view=board
+  // Any view can also be shown as a board with ?view=board
   const viewMode = (section === 'board' || searchParams.get('view') === 'board') ? 'board' : 'list';
 
-  // Search Query synchronized with URL search params
-  const searchQuery = searchParams.get('q') || '';
-  const setSearchQuery = (newQuery) => {
+  // Search and filters live in the URL; an empty value removes the parameter
+  const setUrlParam = (name, value) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
-      if (newQuery) next.set('q', newQuery);
-      else next.delete('q');
+      if (value) next.set(name, value);
+      else next.delete(name);
       return next;
     }, { replace: true });
   };
 
+  const searchQuery = searchParams.get('q') || '';
+  const setSearchQuery = (query) => setUrlParam('q', query);
+  const selectedDateFilter = searchParams.get('date') || null;
+  const setSelectedDateFilter = (date) => setUrlParam('date', date);
+  const activeFilterPill = searchParams.get('filter') || 'all';
+  const setActiveFilterPill = (pill) => setUrlParam('filter', pill === 'all' ? '' : pill);
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // Offline changes have been sent: reload to get the server's version
   const handleSyncComplete = React.useCallback(() => {
     fetchTasks();
   }, []);
@@ -93,32 +112,18 @@ const Dashboard = ({ onLogout }) => {
   // Side panel (week, projects, scratchpad): closed by default; the day line lives in the header
   const [isCompanionVisible, setIsCompanionVisible] = useState(false);
 
-  // Global Command Palette state
+  // Command palette, and what had focus before it opened
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const prevFocusRef = useRef(null);
 
-  // Date Filter & Filter Pills synchronized with URL search params
-  const selectedDateFilter = searchParams.get('date') || null;
-  const setSelectedDateFilter = (newDate) => {
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev);
-      if (newDate) next.set('date', newDate);
-      else next.delete('date');
-      return next;
-    }, { replace: true });
+  const closePalette = () => {
+    setIsPaletteOpen(false);
+    if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
+      prevFocusRef.current.focus();
+    }
   };
 
-  const activeFilterPill = searchParams.get('filter') || 'all';
-  const setActiveFilterPill = (newPill) => {
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev);
-      if (newPill && newPill !== 'all') next.set('filter', newPill);
-      else next.delete('filter');
-      return next;
-    }, { replace: true });
-  };
-
-  // Declarative navigation handlers
+  // Go to a view, keeping the search and filters
   const handleNavigate = (targetNav) => {
     setIsMobileMenuOpen(false);
     const searchString = searchParams.toString() ? `?${searchParams.toString()}` : '';
@@ -132,17 +137,16 @@ const Dashboard = ({ onLogout }) => {
 
   const handleLogout = () => {
     authService.logout();
-    if (onLogout) onLogout();
     navigate('/login', { replace: true });
   };
 
-  // Lightweight Avatar Profile Popover State
+  // Profile menu in the sidebar footer
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profilePopoverRef = useRef(null);
   const user = authService.getCurrentUser();
   const userInitials = (user?.username || 'U').substring(0, 2).toUpperCase();
 
-  // Quick Task Creation Inline & Modal State
+  // The quick-add row (desktop) and the new-task dialog (phones, and Ctrl+K)
   const [newTitle, setNewTitle] = useState('');
   const [newPriority, setNewPriority] = useState('medium');
   const [newCategory, setNewCategory] = useState('');
@@ -163,8 +167,18 @@ const Dashboard = ({ onLogout }) => {
     setIsAppearanceOpen(true);
   };
 
+  // Every task change goes through here so the offline copy always matches the screen
+  const changeTasks = (change) => {
+    setTasks(prev => {
+      const next = change(prev);
+      setCachedTasks(next);
+      return next;
+    });
+  };
+
   useEffect(() => {
-    // Avoid overwriting cached offline changes with stale server data while mount sync runs.
+    // Unsent offline changes: show the local copy. useOfflineSync is sending them now and
+    // reloads afterwards; loading first would hide them behind older server data.
     if (navigator.onLine && getOutbox().length > 0) {
       const cached = getCachedTasks();
       if (cached && cached.length > 0) {
@@ -176,7 +190,7 @@ const Dashboard = ({ onLogout }) => {
     fetchTasks();
   }, []);
 
-  // Close popover on outside click
+  // A click outside closes the profile menu
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (
@@ -194,17 +208,14 @@ const Dashboard = ({ onLogout }) => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isProfileOpen]);
 
-  // Global Keyboard Shortcuts
+  // Keyboard: Ctrl/Cmd+K palette, N new task, / search, Escape to leave a field
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Global Command Palette shortcut: Cmd+K or Ctrl+K (works from anywhere)
+      // Works everywhere, also while typing
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
         if (isPaletteOpen) {
-          setIsPaletteOpen(false);
-          if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
-            prevFocusRef.current.focus();
-          }
+          closePalette();
         } else {
           prevFocusRef.current = document.activeElement;
           setIsPaletteOpen(true);
@@ -212,7 +223,7 @@ const Dashboard = ({ onLogout }) => {
         return;
       }
 
-      // If Command Palette is open, do not handle dashboard global shortcuts
+      // The open palette handles its own keys
       if (isPaletteOpen) return;
 
       if (e.key === 'Escape') {
@@ -243,6 +254,7 @@ const Dashboard = ({ onLogout }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPaletteOpen]);
 
+  // Load the tasks; without a connection, show the local copy instead
   const fetchTasks = async () => {
     setLoading(true);
     setError('');
@@ -262,7 +274,7 @@ const Dashboard = ({ onLogout }) => {
           setTasks(cached);
         }
       } else {
-        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to load tasks.');
+        setError(errorText(err, 'Failed to load tasks.'));
       }
     } finally {
       setLoading(false);
@@ -291,11 +303,7 @@ const Dashboard = ({ onLogout }) => {
 
     try {
       const result = await taskService.createTask(taskPayload);
-      setTasks(prev => {
-        const next = [result.task, ...prev];
-        setCachedTasks(next);
-        return next;
-      });
+      changeTasks(prev => [result.task, ...prev]);
       setNewTitle('');
       setNewDueDate('');
     } catch (err) {
@@ -304,7 +312,7 @@ const Dashboard = ({ onLogout }) => {
         setNewTitle('');
         setNewDueDate('');
       } else {
-        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to create task');
+        setError(errorText(err, 'Failed to create task'));
       }
     } finally {
       setIsCreating(false);
@@ -328,6 +336,7 @@ const Dashboard = ({ onLogout }) => {
     return due.toISOString();
   };
 
+  // Show a task created offline under a temporary id and queue it for sending
   const queueOfflineTaskCreation = (taskPayload) => {
     const tempId = generateTempId();
     const offlineTask = {
@@ -340,11 +349,7 @@ const Dashboard = ({ onLogout }) => {
       _isOffline: true
     };
     enqueueMutation({ type: 'CREATE', tempId, payload: taskPayload });
-    setTasks(prev => {
-      const next = [offlineTask, ...prev];
-      setCachedTasks(next);
-      return next;
-    });
+    changeTasks(prev => [offlineTask, ...prev]);
     return offlineTask;
   };
 
@@ -355,11 +360,7 @@ const Dashboard = ({ onLogout }) => {
 
     try {
       const result = await taskService.createTask(taskPayload);
-      setTasks(prev => {
-        const next = [result.task, ...prev];
-        setCachedTasks(next);
-        return next;
-      });
+      changeTasks(prev => [result.task, ...prev]);
       return result;
     } catch (err) {
       if (isNetworkError(err)) {
@@ -370,22 +371,18 @@ const Dashboard = ({ onLogout }) => {
   };
 
   const handleUpdateTask = async (taskId, updateData) => {
-    // Optimistic update
-    setTasks(prev => {
-      const next = prev.map(t => {
-        if (t.id !== taskId) return t;
-        const updated = { ...t, ...updateData };
-        if ('status' in updateData && !('completed' in updateData)) {
-          updated.completed = (updateData.status === 'done');
-        } else if ('completed' in updateData && !('status' in updateData)) {
-          if (updateData.completed) updated.status = 'done';
-          else if (t.status === 'done') updated.status = 'todo';
-        }
-        return updated;
-      });
-      setCachedTasks(next);
-      return next;
-    });
+    // Show the change at once, with status and completed kept in step as the server does
+    changeTasks(prev => prev.map(t => {
+      if (t.id !== taskId) return t;
+      const updated = { ...t, ...updateData };
+      if ('status' in updateData && !('completed' in updateData)) {
+        updated.completed = (updateData.status === 'done');
+      } else if ('completed' in updateData && !('status' in updateData)) {
+        if (updateData.completed) updated.status = 'done';
+        else if (t.status === 'done') updated.status = 'todo';
+      }
+      return updated;
+    }));
 
     if (!navigator.onLine) {
       enqueueMutation({ type: 'UPDATE', taskId, payload: updateData });
@@ -394,27 +391,19 @@ const Dashboard = ({ onLogout }) => {
 
     try {
       const result = await taskService.updateTask(taskId, updateData);
-      setTasks(prev => {
-        const next = prev.map(t => t.id === taskId ? result.task : t);
-        setCachedTasks(next);
-        return next;
-      });
+      changeTasks(prev => prev.map(t => t.id === taskId ? result.task : t));
     } catch (err) {
       if (isNetworkError(err)) {
         enqueueMutation({ type: 'UPDATE', taskId, payload: updateData });
       } else {
-        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to update task');
+        setError(errorText(err, 'Failed to update task'));
         fetchTasks();
       }
     }
   };
 
   const handleDeleteTask = async (taskId) => {
-    setTasks(prev => {
-      const next = prev.filter(t => t.id !== taskId);
-      setCachedTasks(next);
-      return next;
-    });
+    changeTasks(prev => prev.filter(t => t.id !== taskId));
 
     if (!navigator.onLine) {
       enqueueMutation({ type: 'DELETE', taskId });
@@ -427,33 +416,13 @@ const Dashboard = ({ onLogout }) => {
       if (isNetworkError(err)) {
         enqueueMutation({ type: 'DELETE', taskId });
       } else {
-        setError(err.response?.data?.error || err.response?.data?.msg || 'Failed to delete task');
+        setError(errorText(err, 'Failed to delete task'));
         fetchTasks();
       }
     }
   };
 
-  // Date Preset Helpers for Quick-Add
-  const setDueDateToday = () => {
-    const d = new Date();
-    d.setHours(18, 0, 0, 0);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    setNewDueDate(`${year}-${month}-${day}T18:00`);
-  };
-
-  const setDueDateTomorrow = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    d.setHours(18, 0, 0, 0);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    setNewDueDate(`${year}-${month}-${day}T18:00`);
-  };
-
-  // Profile Popover Utility Handlers
+  // Profile menu: download all tasks as a JSON file
   const handleExportTasks = () => {
     const exportData = {
       exported_at: new Date().toISOString(),
@@ -471,6 +440,8 @@ const Dashboard = ({ onLogout }) => {
     setIsProfileOpen(false);
   };
 
+  // Profile menu and palette: delete every finished task, after asking. Tasks that are
+  // already gone on the server (404) count as deleted; the first real error is shown.
   const handleClearCompleted = async () => {
     const completedTasks = tasks.filter(t => t.completed);
     if (completedTasks.length === 0) return;
@@ -501,26 +472,22 @@ const Dashboard = ({ onLogout }) => {
       }
 
       if (removedIds.size > 0) {
-        setTasks(prev => {
-          const next = prev.filter(t => !removedIds.has(t.id));
-          setCachedTasks(next);
-          return next;
-        });
+        changeTasks(prev => prev.filter(t => !removedIds.has(t.id)));
       }
 
       if (firstError) {
-        setError(firstError.response?.data?.error || firstError.response?.data?.msg || 'Failed to clear completed tasks');
+        setError(errorText(firstError, 'Failed to clear completed tasks'));
       } else {
         setIsProfileOpen(false);
       }
     }
   };
 
-  // Compute Task Counts for Sidebar Nav
   // Projects are the categories used on the user's own tasks
   const projects = useMemo(() => listProjects(tasks), [tasks]);
   const currentProject = activeNav.startsWith('tag:') ? activeNav.replace('tag:', '') : '';
 
+  // Numbers shown next to the views
   const counts = useMemo(() => {
     const now = new Date();
     const todayStr = now.toDateString();
@@ -549,13 +516,12 @@ const Dashboard = ({ onLogout }) => {
     return { inbox: inboxCount, today: todayCount, upcoming: upcomingCount, completed: completedCount, board: tasks.length };
   }, [tasks]);
 
-  // Filter Tasks based on Active Nav, Date Filter, Filter Pill, & Search
+  // The current view's tasks, narrowed by search, day and filter pill
   const filteredTasks = useMemo(() => {
     const now = new Date();
     const todayStr = now.toDateString();
 
     return tasks.filter(task => {
-      // Search text
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesTitle = task.title.toLowerCase().includes(q);
@@ -563,7 +529,7 @@ const Dashboard = ({ onLogout }) => {
         if (!matchesTitle && !matchesCategory) return false;
       }
 
-      // Nav View
+      // The view. A board keeps finished tasks, for its Done column; lists mostly hide them.
       if (viewMode === 'board') {
         if (activeNav.startsWith('tag:')) {
           const tagName = activeNav.replace('tag:', '');
@@ -575,7 +541,7 @@ const Dashboard = ({ onLogout }) => {
         } else if (activeNav === 'completed') {
           if (!task.completed && task.status !== 'done') return false;
         }
-        // for 'inbox' and 'board', all tasks across workflow stages are shown
+        // Inbox and Board show everything
       } else {
         if (activeNav === 'inbox') {
           if (task.completed) return false;
@@ -594,14 +560,14 @@ const Dashboard = ({ onLogout }) => {
         }
       }
 
-      // Date Filter from Companion Week Strip
+      // A day picked in the week strip
       if (selectedDateFilter) {
         if (!task.due_date || dueDateKey(task.due_date) !== selectedDateFilter) {
           return false;
         }
       }
 
-      // Filter Pill
+      // Filter pill: a priority or a project
       if (activeFilterPill !== 'all') {
         if (activeFilterPill === 'urgent') {
           if (task.priority !== 'urgent') return false;
@@ -627,7 +593,6 @@ const Dashboard = ({ onLogout }) => {
     );
   }, [filteredTasks, activeNav, viewMode]);
 
-  // Heading text
   const getNavTitle = () => {
     if (activeNav === 'inbox') return 'Inbox';
     if (activeNav === 'today') return 'Today';
@@ -639,13 +604,8 @@ const Dashboard = ({ onLogout }) => {
     return 'Tasks';
   };
 
-  // Subtitle Context Info
+  // Small text next to the heading. Today isn't here: DayHeader writes its own.
   const getSubTitle = () => {
-    const today = new Date().toLocaleDateString(undefined, {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric'
-    });
     if (selectedDateFilter) {
       const parts = selectedDateFilter.split('-');
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -656,7 +616,6 @@ const Dashboard = ({ onLogout }) => {
     if (activeNav === 'stats') return '';
     if (n === 0) return '';
     if (activeNav === 'board') return `${n} task${plural}`;
-    if (activeNav === 'today') return `${today}, ${n} due`;
     if (activeNav === 'completed') return `${n} finished`;
     if (activeNav === 'upcoming') return `${n} coming up`;
     return `${n} open`;
@@ -664,7 +623,7 @@ const Dashboard = ({ onLogout }) => {
 
   return (
     <div className="workspace-layout">
-      {/* Mobile Backdrop */}
+      {/* Behind the open sidebar on phones */}
       {isMobileMenuOpen && (
         <div
           className="sidebar-backdrop"
@@ -672,7 +631,7 @@ const Dashboard = ({ onLogout }) => {
         />
       )}
 
-      {/* Left Sidebar */}
+      {/* Sidebar */}
       <aside className={`sidebar ${isMobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-brand">
@@ -818,7 +777,7 @@ const Dashboard = ({ onLogout }) => {
             </button>
           </div>
 
-          {/* Lightweight Anchored Avatar Popover */}
+          {/* Profile menu */}
           {isProfileOpen && (
             <div className="profile-popover" ref={profilePopoverRef}>
               <div className="popover-user-header">
@@ -878,9 +837,8 @@ const Dashboard = ({ onLogout }) => {
         </div>
       </aside>
 
-      {/* Main Viewport */}
       <div className="main-viewport">
-        {/* Unified Responsive Topbar */}
+        {/* Topbar: connection state, search, side panel */}
         <div className="viewport-topbar">
           <div className="view-heading-group">
             <button
@@ -952,9 +910,8 @@ const Dashboard = ({ onLogout }) => {
           </div>
         </div>
 
-        {/* Dual-Pane Center Row: Task Stream + Daily Companion */}
+        {/* The view, with the side panel next to it */}
         <div className="workspace-center-row">
-          {/* Focused Task Stream Body */}
           <main className="viewport-body">
             <DayHeader
               title={getNavTitle()}
@@ -986,7 +943,7 @@ const Dashboard = ({ onLogout }) => {
               </div>
             )}
 
-            {/* Frictionless Inline Quick-Add Task Input (Desktop Only) */}
+            {/* Quick add (desktop); the options appear once there is a title */}
             {activeNav !== 'stats' && (
               <form onSubmit={handleQuickCreate} className="quick-add-container desktop-only-quick-add">
                 <div className="quick-add-main-row">
@@ -1036,14 +993,14 @@ const Dashboard = ({ onLogout }) => {
                       <div className="date-preset-buttons">
                         <button
                           type="button"
-                          onClick={setDueDateToday}
+                          onClick={() => setNewDueDate(presetDueDate(0))}
                           className="date-preset-btn"
                         >
                           Today
                         </button>
                         <button
                           type="button"
-                          onClick={setDueDateTomorrow}
+                          onClick={() => setNewDueDate(presetDueDate(1))}
                           className="date-preset-btn"
                         >
                           Tomorrow
@@ -1070,7 +1027,7 @@ const Dashboard = ({ onLogout }) => {
               </form>
             )}
 
-            {/* Mobile Navigation & Full-Width Search Bar (Replaces top add bar on small screens) */}
+            {/* Search and view chips (phones) */}
             {activeNav !== 'stats' && (
               <div className="mobile-search-nav-container">
                 <div className="mobile-search-bar">
@@ -1094,7 +1051,6 @@ const Dashboard = ({ onLogout }) => {
                   )}
                 </div>
 
-                {/* Horizontal Scrollable View & Project Switcher */}
                 <div className="mobile-nav-chips-bar">
                   {[
                     { id: 'inbox', label: 'Inbox', count: counts.inbox, icon: <IconInbox size={12} /> },
@@ -1121,7 +1077,7 @@ const Dashboard = ({ onLogout }) => {
               </div>
             )}
 
-            {/* Quick Filter Strip (1-Click Slicing) */}
+            {/* Filter pills; clicking the active one clears it */}
             {activeNav !== 'stats' && (
               <div className="quick-filter-strip">
                 {[
@@ -1144,7 +1100,6 @@ const Dashboard = ({ onLogout }) => {
               </div>
             )}
 
-            {/* Task Stream Collection or Productivity Stats */}
             {activeNav === 'stats' ? (
               <StatsDashboard tasks={tasks} />
             ) : loading && tasks.length === 0 ? (
@@ -1162,7 +1117,7 @@ const Dashboard = ({ onLogout }) => {
             )}
           </main>
 
-          {/* Right Daily Companion Panel / Drawer */}
+          {/* Your week panel (a drawer on smaller screens) */}
           {isCompanionVisible && (
             <>
               <div
@@ -1182,7 +1137,7 @@ const Dashboard = ({ onLogout }) => {
         </div>
       </div>
 
-      {/* Floating Action Button (Hovering button on bottom right for phone and smaller screens) */}
+      {/* Round add button (phones) */}
       <button
         type="button"
         onClick={() => setIsTaskModalOpen(true)}
@@ -1193,7 +1148,6 @@ const Dashboard = ({ onLogout }) => {
         <IconPlus size={24} />
       </button>
 
-      {/* New Task Popup Modal Window */}
       <NewTaskModal
         isOpen={isTaskModalOpen}
         onClose={() => setIsTaskModalOpen(false)}
@@ -1210,15 +1164,9 @@ const Dashboard = ({ onLogout }) => {
         onChange={updateTheme}
       />
 
-      {/* Global Command Palette (Cmd+K / Ctrl+K) */}
       <CommandPalette
         isOpen={isPaletteOpen}
-        onClose={() => {
-          setIsPaletteOpen(false);
-          if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
-            prevFocusRef.current.focus();
-          }
-        }}
+        onClose={closePalette}
         tasks={tasks}
         navigate={handleNavigate}
         onToggleCompanion={() => setIsCompanionVisible(v => !v)}
@@ -1229,7 +1177,6 @@ const Dashboard = ({ onLogout }) => {
         theme={theme}
       />
 
-      {/* Mobile Bottom Navigation Bar (<= 768px viewports) */}
       <MobileBottomNav
         activeNav={activeNav}
         onNavigate={handleNavigate}

@@ -1,6 +1,7 @@
 import api from './api';
 import { clearOfflineStorage } from './offlineSync';
 
+// Account calls and the session kept in localStorage (access_token, refresh_token, user).
 export const authService = {
   register: async (userData) => {
     const response = await api.post('/auth/register', userData);

@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { IconPlus, IconX } from './Icons';
+import { presetDueDate } from '../utils/dates';
+import { createSubtask } from '../utils/tasks';
 
-const NewTaskModal = ({ 
-  isOpen, 
-  onClose, 
-  onSubmit, 
+/** The full new-task dialog; on phones a bottom sheet that can be dragged down to close. */
+const NewTaskModal = ({
+  isOpen,
+  onClose,
+  onSubmit,
   defaultCategory = 'General',
   projects = []
 }) => {
@@ -19,14 +22,14 @@ const NewTaskModal = ({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Mobile Bottom Sheet Drag-to-Dismiss State
+  // How far the sheet has been dragged down
   const [dragY, setDragY] = useState(0);
   const dragStartYRef = useRef(0);
   const isDraggingSheetRef = useRef(false);
 
   const titleInputRef = useRef(null);
 
-  // Sync default category when modal opens
+  // Start empty each time it opens, with the current project filled in
   useEffect(() => {
     if (isOpen) {
       setTitle('');
@@ -44,7 +47,6 @@ const NewTaskModal = ({
     }
   }, [isOpen, defaultCategory]);
 
-  // Handle ESC key to close
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
@@ -57,37 +59,10 @@ const NewTaskModal = ({
 
   if (!isOpen) return null;
 
-  // Preset Date Helpers
-  const setDueDateToday = () => {
-    const d = new Date();
-    d.setHours(18, 0, 0, 0);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    setDueDate(`${year}-${month}-${day}T18:00`);
-  };
-
-  const setDueDateTomorrow = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    d.setHours(18, 0, 0, 0);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    setDueDate(`${year}-${month}-${day}T18:00`);
-  };
-
   const handleAddSubtask = (e) => {
     if (e) e.preventDefault();
     if (!subtaskInput.trim()) return;
-    setSubtasks(prev => [
-      ...prev,
-      {
-        id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sub_' + Date.now(),
-        title: subtaskInput.trim(),
-        completed: false
-      }
-    ]);
+    setSubtasks(prev => [...prev, createSubtask(subtaskInput)]);
     setSubtaskInput('');
   };
 
@@ -105,15 +80,10 @@ const NewTaskModal = ({
     setSubmitting(true);
     setError('');
 
-    // Ensure any typed subtask in input that wasn't explicitly added is included
-    let finalSubtasks = [...subtasks];
-    if (subtaskInput.trim()) {
-      finalSubtasks.push({
-        id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'sub_' + Date.now(),
-        title: subtaskInput.trim(),
-        completed: false
-      });
-    }
+    // A checklist item typed but not added yet still counts
+    const finalSubtasks = subtaskInput.trim()
+      ? [...subtasks, createSubtask(subtaskInput)]
+      : subtasks;
 
     try {
       await onSubmit({
@@ -159,16 +129,16 @@ const NewTaskModal = ({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div 
-        className="modal-card" 
+      <div
+        className="modal-card"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
         style={dragY > 0 ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}
       >
-        {/* Mobile Drag-to-Dismiss Handle */}
-        <div 
+        {/* Drag handle (phones only) */}
+        <div
           className="sheet-drag-handle-area"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
@@ -180,7 +150,6 @@ const NewTaskModal = ({
           <div className="sheet-drag-handle-pill" />
         </div>
 
-        {/* Modal Header */}
         <div className="modal-header">
           <div className="modal-title-group">
             <div className="modal-icon-badge">
@@ -188,9 +157,9 @@ const NewTaskModal = ({
             </div>
             <h2 id="modal-title" className="modal-title">New Task</h2>
           </div>
-          <button 
-            type="button" 
-            onClick={onClose} 
+          <button
+            type="button"
+            onClick={onClose}
             className="btn-icon-subtle modal-close-btn"
             aria-label="Close dialog"
             title="Close"
@@ -205,10 +174,8 @@ const NewTaskModal = ({
           </div>
         )}
 
-        {/* Modal Form */}
         <form onSubmit={handleSubmit} className="modal-form">
           <div className="modal-body">
-            {/* Title */}
             <div className="modal-field">
               <label className="modal-field-label">Title</label>
               <input
@@ -222,7 +189,6 @@ const NewTaskModal = ({
               />
             </div>
 
-            {/* Description / Notes */}
             <div className="modal-field">
               <label className="modal-field-label">Notes (Optional)</label>
               <textarea
@@ -234,7 +200,6 @@ const NewTaskModal = ({
               />
             </div>
 
-            {/* Checklist / Subtasks Builder */}
             <div className="modal-field">
               <label className="modal-field-label">
                 Checklist {subtasks.length > 0 && `(${subtasks.length})`}
@@ -283,7 +248,6 @@ const NewTaskModal = ({
               </div>
             </div>
 
-            {/* Status Selector */}
             <div className="modal-field">
               <label className="modal-field-label">
                 Status
@@ -306,7 +270,6 @@ const NewTaskModal = ({
               </div>
             </div>
 
-            {/* Priority Selector */}
             <div className="modal-field">
               <label className="modal-field-label">
                 Priority
@@ -330,7 +293,6 @@ const NewTaskModal = ({
               </div>
             </div>
 
-            {/* Project / Category Selector */}
             <div className="modal-field">
               <label className="modal-field-label" htmlFor="new-task-project">
                 Project
@@ -360,23 +322,22 @@ const NewTaskModal = ({
               )}
             </div>
 
-            {/* Due Date */}
             <div className="modal-field">
               <label className="modal-field-label">
                 Due date
               </label>
               <div className="modal-date-picker-group">
                 <div className="date-preset-buttons">
-                  <button 
-                    type="button" 
-                    onClick={setDueDateToday}
+                  <button
+                    type="button"
+                    onClick={() => setDueDate(presetDueDate(0))}
                     className={`date-preset-btn ${dueDate && dueDate.includes('T18:00') ? 'active-preset' : ''}`}
                   >
                     Today
                   </button>
-                  <button 
-                    type="button" 
-                    onClick={setDueDateTomorrow}
+                  <button
+                    type="button"
+                    onClick={() => setDueDate(presetDueDate(1))}
                     className="date-preset-btn"
                   >
                     Tomorrow
@@ -402,7 +363,6 @@ const NewTaskModal = ({
             </div>
           </div>
 
-          {/* Modal Footer */}
           <div className="modal-footer">
             <button
               type="button"

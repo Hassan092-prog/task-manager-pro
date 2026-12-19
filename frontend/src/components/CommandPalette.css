@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Command Palette Component Styles (Swiss / Linear Minimalist)
+   Command palette (Ctrl+K / Cmd+K)
    ========================================================================== */
 
 .palette-backdrop {
@@ -221,4 +221,3 @@
   border-radius: 3px;
   color: var(--text-secondary);
 }
-

@@ -1,112 +1,63 @@
 import React, { useMemo, useState } from 'react';
+import { localDateKey } from '../utils/dates';
 import './StatsDashboard.css';
 
+/** Local 'YYYY-MM-DD' of the day a task was finished, or null. Tasks finished before
+ *  completed_at existed fall back to their last change. */
+const finishedOn = (task) => {
+  const ts = task.completed_at || task.updated_at || task.created_at;
+  const d = ts ? new Date(ts) : null;
+  return d && !isNaN(d.getTime()) ? localDateKey(d) : null;
+};
+
+/** The Stats page: a few plain sentences, the last 14 days as a chart (hand-drawn SVG,
+ *  no chart library), and how far along each project and priority is. */
 const StatsDashboard = ({ tasks = [] }) => {
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
-  // Core Aggregations & Analytics
   const stats = useMemo(() => {
     const total = tasks.length;
     const completedTasks = tasks.filter(t => t.completed);
     const completed = completedTasks.length;
     const pending = total - completed;
-    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-    // Distinct completion days in UTC/Local normalized YYYY-MM-DD
-    const completionDaysSet = new Set();
-    completedTasks.forEach(t => {
-      const ts = t.completed_at || t.updated_at || t.created_at;
-      if (ts) {
-        const d = new Date(ts);
-        if (!isNaN(d.getTime())) {
-          const y = d.getFullYear();
-          const m = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          completionDaysSet.add(`${y}-${m}-${day}`);
-        }
-      }
-    });
+    // Every day on which at least one task was finished
+    const completionDays = new Set(completedTasks.map(finishedOn).filter(Boolean));
 
-    // Helper: format Date object to YYYY-MM-DD
-    const toYMD = (d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    };
-
+    // Current streak: days in a row ending today. With nothing finished yet today,
+    // a run up to yesterday still counts.
     const now = new Date();
-    const todayStr = toYMD(now);
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = toYMD(yesterday);
-
-    // Current Streak Calculation
+    const day = new Date(now);
+    if (!completionDays.has(localDateKey(day))) day.setDate(day.getDate() - 1);
     let currentStreak = 0;
-    let checkDate = new Date(now);
-
-    if (completionDaysSet.has(todayStr)) {
-      currentStreak = 1;
-      checkDate.setDate(checkDate.getDate() - 1);
-      while (completionDaysSet.has(toYMD(checkDate))) {
-        currentStreak++;
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
-    } else if (completionDaysSet.has(yesterdayStr)) {
-      currentStreak = 1;
-      checkDate = new Date(yesterday);
-      checkDate.setDate(checkDate.getDate() - 1);
-      while (completionDaysSet.has(toYMD(checkDate))) {
-        currentStreak++;
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
+    while (completionDays.has(localDateKey(day))) {
+      currentStreak++;
+      day.setDate(day.getDate() - 1);
     }
 
-    // Best Streak Calculation
-    const sortedDays = Array.from(completionDaysSet).sort();
+    // Best streak: the longest run of consecutive days
     let bestStreak = 0;
-    let tempStreak = 0;
-    let lastDateObj = null;
-
-    sortedDays.forEach(dayStr => {
-      const parts = dayStr.split('-').map(Number);
-      const curDateObj = new Date(parts[0], parts[1] - 1, parts[2]);
-
-      if (!lastDateObj) {
-        tempStreak = 1;
-      } else {
-        const diffMs = curDateObj.getTime() - lastDateObj.getTime();
-        const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-        if (diffDays === 1) {
-          tempStreak++;
-        } else {
-          tempStreak = 1;
-        }
-      }
-      if (tempStreak > bestStreak) {
-        bestStreak = tempStreak;
-      }
-      lastDateObj = curDateObj;
+    let run = 0;
+    let previous = null;
+    Array.from(completionDays).sort().forEach(key => {
+      const [y, m, d] = key.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      // Rounded because a day can be 23 or 25 hours when the clocks change
+      const gap = previous && Math.round((date - previous) / (1000 * 60 * 60 * 24));
+      run = gap === 1 ? run + 1 : 1;
+      bestStreak = Math.max(bestStreak, run);
+      previous = date;
     });
 
-    if (currentStreak > bestStreak) {
-      bestStreak = currentStreak;
-    }
-
-    // 14-Day Velocity Series
+    // Tasks finished on each of the last 14 days
     const velocity14Days = [];
     let completedIn14DaysCount = 0;
 
     for (let i = 13; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
-      const key = toYMD(d);
-      const count = completedTasks.filter(t => {
-        const ts = t.completed_at || t.updated_at || t.created_at;
-        if (!ts) return false;
-        const taskDate = new Date(ts);
-        return !isNaN(taskDate.getTime()) && toYMD(taskDate) === key;
-      }).length;
+      const key = localDateKey(d);
+      const count = completedTasks.filter(t => finishedOn(t) === key).length;
 
       completedIn14DaysCount += count;
       const monthName = d.toLocaleDateString(undefined, { month: 'short' });
@@ -120,7 +71,7 @@ const StatsDashboard = ({ tasks = [] }) => {
 
     const velocityAvg = (completedIn14DaysCount / 14).toFixed(1);
 
-    // Category Breakdown
+    // Per project ("General" is the server's name for no project)
     const categoryMap = {};
     tasks.forEach(t => {
       const raw = (t.category || '').trim();
@@ -141,7 +92,7 @@ const StatsDashboard = ({ tasks = [] }) => {
       }))
       .sort((a, b) => b.total - a.total);
 
-    // Priority Breakdown
+    // Per priority
     const priorities = ['urgent', 'high', 'medium', 'low'];
     const priorityBreakdown = priorities.map(prio => {
       const prioTasks = tasks.filter(t => (t.priority || 'medium').toLowerCase() === prio);
@@ -158,7 +109,6 @@ const StatsDashboard = ({ tasks = [] }) => {
       total,
       completed,
       pending,
-      completionRate,
       currentStreak,
       bestStreak,
       velocityAvg,
@@ -168,7 +118,7 @@ const StatsDashboard = ({ tasks = [] }) => {
     };
   }, [tasks]);
 
-  // Construct pure SVG Sparkline / Area Chart
+  // Chart geometry, in SVG units
   const chartHeight = 160;
   const chartWidth = 640;
   const paddingX = 24;
@@ -177,7 +127,7 @@ const StatsDashboard = ({ tasks = [] }) => {
 
   const maxDailyCount = Math.max(
     ...stats.velocity14Days.map(d => d.count),
-    4 // minimum ceiling for aesthetic spacing
+    4 // so a single task doesn't fill the whole height
   );
 
   const points = stats.velocity14Days.map((d, index) => {
@@ -194,7 +144,7 @@ const StatsDashboard = ({ tasks = [] }) => {
 
   return (
     <div className="stats-dashboard" data-testid="stats-dashboard">
-      {/* 1. A few plain lines instead of KPI tiles */}
+      {/* Summary sentences */}
       <ul className="stats-summary">
         <li data-testid="kpi-completed">
           <strong>{stats.completed}</strong> of {stats.total} {stats.total === 1 ? 'task' : 'tasks'} done
@@ -213,7 +163,7 @@ const StatsDashboard = ({ tasks = [] }) => {
         </li>
       </ul>
 
-      {/* 2. 14-Day Velocity Sparkline Curve (Pure SVG) */}
+      {/* Tasks finished per day */}
       <div className="stats-section-card" data-testid="stats-velocity-chart">
         <div className="stats-card-header">
           <div className="stats-card-title-group">
@@ -236,7 +186,7 @@ const StatsDashboard = ({ tasks = [] }) => {
               </linearGradient>
             </defs>
 
-            {/* Horizontal Grid Baseline */}
+            {/* Grid: baseline and top */}
             <line
               x1={paddingX}
               y1={chartHeight - paddingBottom}
@@ -252,17 +202,15 @@ const StatsDashboard = ({ tasks = [] }) => {
               className="chart-grid-line subtle"
             />
 
-            {/* Area Fill */}
             <path d={areaPath} fill="url(#velocityGradient)" />
 
-            {/* Stroke Line */}
             <polyline
               points={polylinePoints}
               fill="none"
               className="chart-polyline"
             />
 
-            {/* Interactive Data Point Nodes */}
+            {/* A point per day; hover, touch or focus it for the count */}
             {points.map((p, i) => (
               <g key={p.dateKey}>
                 <circle
@@ -276,7 +224,7 @@ const StatsDashboard = ({ tasks = [] }) => {
                   tabIndex="0"
                   aria-label={`${p.label}: ${p.count} tasks completed`}
                 />
-                {/* Minimal X-Axis Date Labels on Alternating Points */}
+                {/* Date under every second point */}
                 {(i % 2 === 0 || i === 13) && (
                   <text
                     x={p.x}
@@ -291,7 +239,7 @@ const StatsDashboard = ({ tasks = [] }) => {
             ))}
           </svg>
 
-          {/* Active Data Point Hover Pill */}
+          {/* Tooltip for the point under the pointer */}
           {hoveredPoint !== null && points[hoveredPoint] && (
             <div
               className="chart-tooltip"
@@ -309,9 +257,7 @@ const StatsDashboard = ({ tasks = [] }) => {
         </div>
       </div>
 
-      {/* 3. Category & Priority Distribution Grid */}
       <div className="stats-breakdown-grid">
-        {/* Category Breakdown */}
         <div className="stats-section-card" data-testid="stats-category-breakdown">
           <div className="stats-card-header">
             <div className="stats-card-title-group">
@@ -343,7 +289,6 @@ const StatsDashboard = ({ tasks = [] }) => {
           </div>
         </div>
 
-        {/* Priority Matrix */}
         <div className="stats-section-card" data-testid="stats-priority-breakdown">
           <div className="stats-card-header">
             <div className="stats-card-title-group">
@@ -378,4 +323,3 @@ const StatsDashboard = ({ tasks = [] }) => {
 };
 
 export default StatsDashboard;
-

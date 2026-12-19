@@ -7,7 +7,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Send the nginx basic-auth credentials when fetching the manifest
+      // Fetch the manifest with cookies. nginx serves it without the unlock check, so this is
+      // only a safeguard.
       useCredentials: true,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
@@ -39,6 +40,8 @@ export default defineConfig({
         // The unlock gate and the API must always reach the server, never the cached app shell
         navigateFallbackDenylist: [/^\/gate\//, /^\/api\//],
         runtimeCaching: [
+          // Tasks: fresh if the server answers within 4 seconds, else the last copy.
+          // The cache name is also in src/services/offlineSync.js, which clears it on sign-out.
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/api/tasks'),
             handler: 'NetworkFirst',
@@ -54,6 +57,7 @@ export default defineConfig({
               }
             }
           },
+          // Fonts: keep for a year
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',

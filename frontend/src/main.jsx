@@ -1,3 +1,4 @@
+// Browser entry point: service worker, unlock check, then the app.
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'

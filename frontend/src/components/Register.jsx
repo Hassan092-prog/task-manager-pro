@@ -4,7 +4,8 @@ import { authService } from '../services/auth';
 import { adoptAccountTheme } from '../utils/theme';
 import AuthLayout from './AuthLayout';
 
-const Register = ({ onRegister, switchToLogin }) => {
+/** Create-account page. The server refuses sign-ups unless ALLOW_REGISTRATION is on. */
+const Register = () => {
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -48,7 +49,6 @@ const Register = ({ onRegister, switchToLogin }) => {
       }
       localStorage.setItem('user', JSON.stringify(result.user));
       adoptAccountTheme(result.user?.theme);
-      if (onRegister) onRegister(result.user);
       navigate('/app/today', { replace: true });
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed.');
@@ -133,15 +133,9 @@ const Register = ({ onRegister, switchToLogin }) => {
 
       <p className="auth-switch-text">
         Already have an account?
-        {switchToLogin ? (
-          <button type="button" onClick={switchToLogin} className="auth-switch-btn">
-            Sign in
-          </button>
-        ) : (
-          <Link to="/login" className="auth-switch-btn">
-            Sign in
-          </Link>
-        )}
+        <Link to="/login" className="auth-switch-btn">
+          Sign in
+        </Link>
       </p>
     </AuthLayout>
   );

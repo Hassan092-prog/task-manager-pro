@@ -37,6 +37,7 @@ export function useTheme() {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
+  // Save to the account. Pending is only cleared if nothing newer was chosen meanwhile.
   const push = useCallback((next) => {
     themeService.save(next)
       .then(() => {
@@ -71,6 +72,7 @@ export function useTheme() {
     };
   }, [push]);
 
+  // Apply a change now; save it once the choices settle (colour pickers fire constantly)
   const updateTheme = useCallback((patch) => {
     const next = normalizeTheme({ ...settingsRef.current, ...patch });
     if (sameTheme(next, settingsRef.current)) return;
@@ -81,6 +83,7 @@ export function useTheme() {
     saveTimer.current = setTimeout(() => push(next), SAVE_DELAY_MS);
   }, [push]);
 
+  // The topbar's sun/moon button
   const toggleScheme = useCallback(() => {
     updateTheme({ mode: scheme === 'dark' ? 'light' : 'dark' });
   }, [scheme, updateTheme]);

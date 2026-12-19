@@ -1,177 +1,145 @@
-# System Architecture — Task Manager Pro
+# Architecture
 
-**Version:** 2.0.0  
-**Last Updated:** November 2026
+Last updated: 18 December 2026
 
-This document details the architectural design, component hierarchy, data models, and deployment topology of **Task Manager Pro**.
-
----
-
-## 1. High-Level Architecture
-
-Task Manager Pro is designed as a decoupled, client-server web application optimized for high performance, mobile ergonomics, and minimal bundle footprint.
+## Overview
 
 ```mermaid
-graph TD
-    subgraph Client ["Client Layer (Frontend)"]
-        UI["React 19 + Vite 7 SPA"]
-        PWA["PWA Service Worker (Workbox Runtime Cache)"]
-        CommandPalette["Command Palette (Ctrl+K Spotlight)"]
-        StatsEngine["Stats & Analytics (Pure SVG Curves)"]
-        MobileNav["Mobile Bottom Nav & Gesture Sensors"]
-        CSS["Swiss Minimalist CSS Design System"]
-        API_Client["Axios HTTP Client (Silent JWT Refresh Interceptor)"]
-
-        UI --> CSS
-        UI --> CommandPalette
-        UI --> StatsEngine
-        UI --> MobileNav
-        UI --> PWA
-        UI --> API_Client
-    end
-
-    subgraph CDN ["Edge & Reverse Proxy"]
-        Nginx["Nginx Alpine (Reverse Proxy & HTTP Security Headers)"]
-        Nginx --> UI
-    end
-
-    subgraph Backend ["Application Layer (Backend)"]
-        Gunicorn["Gunicorn WSGI / Flask 2.3+ Engine"]
-        AuthBP["Auth Blueprint (/api/auth)"]
-        TaskBP["Task Blueprint (/api/tasks)"]
-        JWT["Flask-JWT-Extended (Access + Refresh Tokens)"]
-        Bcrypt["Flask-Bcrypt"]
-        ORM["SQLAlchemy ORM + PRAGMA SQLite Evolution"]
-
-        API_Client -->|HTTPS + JWT Bearer| Nginx
-        Nginx -->|Proxy /api/| Gunicorn
-        Gunicorn --> AuthBP
-        Gunicorn --> TaskBP
-        AuthBP --> Bcrypt
-        AuthBP --> JWT
-        AuthBP --> ORM
-        TaskBP --> JWT
-        TaskBP --> ORM
-    end
-
-    subgraph Database ["Persistence Layer"]
-        DB[(PostgreSQL / SQLite Persistent Volume)]
-        ORM --> DB
-    end
+graph LR
+    B["Browser"] -->|HTTPS| E["Public edges"]
+    E -->|WireGuard| H["Host nginx :443"]
+    H -->|127.0.0.1:5173| F["frontend container<br/>nginx :8080 + React build"]
+    F -->|every page and API request| G["gate container :8080"]
+    F -->|/api/| A["backend container<br/>gunicorn + Flask :5001"]
+    A --> D[("SQLite<br/>sqlite-data volume")]
 ```
 
----
+Three containers, defined in [`docker-compose.yml`](../docker-compose.yml). Only the frontend
+publishes a port, on `127.0.0.1`; the gate and the backend are reachable only from the other
+containers. All three run as non-root with a read-only file system, no Linux capabilities, and
+memory, CPU and process limits.
 
-## 2. Frontend Architecture
+## Two logins
 
-### 2.1 Technology Stack
-- **Framework:** React 19 (`react`, `react-dom`)
-- **Build Tool:** Vite 7 (ESBuild bundling, Hot Module Replacement)
-- **Routing:** React Router DOM v7 (Declarative routing: `/login`, `/register`, `/app/:section`, `/app/project/:tag`, `/app/stats`)
-- **HTTP Client:** Axios with bidirectional JWT request and 401 refresh token interceptor queue
-- **Drag & Drop:** `@dnd-kit/core` (Pointer/touch sensors, column collision detection)
-- **Styling:** Pure Vanilla CSS (CSS Custom Properties, zero third-party UI framework bloat)
-- **PWA:** `vite-plugin-pwa` with service worker precaching and runtime caching
+1. **Unlock gate.** nginx asks the gate about every request (`auth_request`). Without a valid
+   cookie, pages redirect to `/gate/login` and API calls get a 401 marked `X-Gate: login`.
+   Strangers never reach the app, its sign-in page or the API. The app's static files (code,
+   styles, icons) are public so that installed copies can update themselves; they contain no
+   data. Details: [gate/README.md](../gate/README.md).
+2. **App sign-in.** Email and password, checked against a bcrypt hash. The API returns an access
+   token (15 minutes) and a refresh token (30 days), kept in `localStorage` and sent in the
+   `X-Access-Token` header. When the access token expires, `services/api.js` gets a new one and
+   repeats the request; other requests wait for that one refresh. Signing out removes the tokens
+   from the device; they are not revoked on the server.
 
-### 2.2 Component Hierarchy
+Sign-up is off unless `ALLOW_REGISTRATION=true`.
 
-```
-App.jsx (Root View Router, PWA Update Toast & Auth State Guard)
-├── Login.jsx (Authentication Entrypoint)
-├── Register.jsx (User Sign-up)
-└── Dashboard.jsx (Authenticated Workspace Cockpit)
-    ├── Topbar (Brand, Search Bar, Global Hotkey Trigger, Theme Toggle, Profile Popover)
-    ├── Sidebar Navigation (Desktop Views, Custom Project Tags, Workspace Utilities)
-    ├── Inline Quick-Add (Desktop) & NewTaskModal.jsx (Mobile Drag-to-Dismiss Bottom Sheet)
-    ├── TaskList.jsx (Dual-View Container: Linear List & 3-Column Kanban Board)
-    │   ├── TaskItem.jsx (List Task Row with Axis-Locked Touch Swipe: Done / Delete)
-    │   └── BoardTaskCard (Kanban Card with inline editor & subtask checklist toggle)
-    ├── DailyCompanion.jsx (Rhythm Ring, 7-Day Week Strip, Scratchpad, Project Slices)
-    ├── StatsDashboard.jsx (14-Day Pure SVG Velocity Curve, Streaks, Category Distribution)
-    ├── CommandPalette.jsx (Global Spotlight Ctrl+K / Cmd+K with Cyclic Keyboard Nav)
-    └── MobileBottomNav.jsx (Fixed Bottom Tab Bar <= 768px: Tasks, Board, Stats, Rhythm)
-```
+## Backend
 
-### 2.3 State Management & Auth Flow
-1. **Token Persistence:** Upon login/registration, backend issues an `access_token` (15m expiration) and `refresh_token` (30d expiration).
-2. **Axios Refresh Queue:** An Axios response interceptor intercepts 401 errors, halts outbound requests, acquires a fresh `access_token` via `/api/auth/refresh`, and replays queued requests transparently.
-3. **Optimistic Updates:** Task creation, completion toggles, subtask changes, and deletions update local React state immediately for zero-latency user feedback.
+| File | Contents |
+|---|---|
+| `app.py` | app factory, SQLite schema upgrade at start-up, status page, `/api/health` |
+| `auth.py` | `/api/auth/*`: register, login, refresh, theme |
+| `routes.py` | `/api/tasks*`: tasks and subtasks |
+| `models.py` | `User` and `Task` |
+| `config.py` | settings from environment variables |
+| `wsgi.py` | entry point for gunicorn |
 
----
+Every task query is filtered by the signed-in user's id, and the tests check that one account
+can't reach another's tasks.
 
-## 3. Backend Architecture
-
-### 3.1 Technology Stack
-- **Framework:** Flask 2.3+ (Application Factory Pattern via `create_app()`)
-- **ORM:** Flask-SQLAlchemy 3.0+
-- **Security:** Flask-Bcrypt (password hashing), Flask-JWT-Extended (access and refresh token pairs)
-- **CORS:** Flask-CORS
-- **WSGI Server:** Gunicorn 21+
-
-### 3.2 Blueprint Structure & Endpoints
-- **Application Factory (`backend/app.py`):**
-  - Database table creation and direct SQLite schema migration via `PRAGMA table_info(task)`.
-  - Dynamic status dashboard and operational JSON endpoint at `GET /`.
-- **Authentication Blueprint (`backend/auth.py`):**
-  - `POST /api/auth/register`: Unique email/username validation, password hashing, and token generation.
-  - `POST /api/auth/login`: Credential validation and JWT issuance.
-  - `POST /api/auth/refresh`: Token rotation returning a fresh access token.
-  - `GET /api/auth/protected`: Authenticated user session validation.
-- **Tasks Blueprint (`backend/routes.py`):**
-  - `GET /api/tasks`: Multi-criteria querying (by `status`, `priority`, `category`, `completed`, `search`, and `sort_by`), strictly scoped to `user_id`.
-  - `POST /api/tasks`: Task creation with subtask validation and `completed_at` timestamp setting.
-  - `PUT /api/tasks/<id>`: Partial task mutation with status and `completed_at` reconciliation.
-  - `DELETE /api/tasks/<id>`: Scoped task deletion.
-  - `POST/PUT/DELETE /api/tasks/<id>/subtasks`: Nested checklist operations.
-
----
-
-## 4. Database Schema & Data Models
+### Data
 
 ```mermaid
 erDiagram
     USER ||--o{ TASK : owns
     USER {
         int id PK
-        string username "unique, not null"
-        string email "unique, not null"
-        string password "hashed, not null"
+        string username "unique"
+        string email "unique"
+        string password "bcrypt hash"
         datetime created_at
+        text theme "JSON: mode, color; null until set"
     }
     TASK {
         int id PK
-        string title "not null"
-        text description "nullable"
-        boolean completed "default false"
+        string title
+        text description
+        boolean completed
         string status "todo | in_progress | done"
-        string priority "urgent | high | medium | low"
-        string category "default General"
-        json subtasks "array of {id, title, completed}"
-        datetime due_date "nullable"
+        string priority "low | medium | high | urgent"
+        string category "the project; General means none"
+        json subtasks "list of id, title, completed"
+        datetime due_date
         datetime created_at
-        datetime updated_at "nullable"
-        datetime completed_at "nullable"
-        int user_id FK "not null"
+        datetime updated_at
+        datetime completed_at "when it was finished"
+        int user_id FK
     }
 ```
 
-### Security & Multi-Tenant Isolation
-- Every task row enforces a foreign key `user_id` referencing `user.id`.
-- All queries in `routes.py` strictly enforce `filter_by(user_id=current_user_id)`. Cross-tenant data leakage is structurally impossible.
+- `completed` and `status` are kept in step: completed is true exactly when status is `done`.
+- Dates are stored in UTC and sent with an explicit offset.
+- There is no migration tool. New tables come from `db.create_all()`; columns added later are
+  listed in `app.py` and added to an existing SQLite database at start-up.
 
----
+PostgreSQL is available as an optional Compose profile and isn't used on the live site. The
+start-up column upgrade only works on SQLite.
 
-## 5. Deployment Topology & Container Architecture
+## Frontend
 
-```mermaid
-graph LR
-    Client["Browser Client (:5173)"] -->|HTTP / SPA| Frontend["Frontend Container (Nginx Alpine :80)"]
-    Frontend -->|Reverse Proxy /api/| Backend["Backend Container (Gunicorn :5001)"]
-    Backend -->|Persistent Volume| SQLite[("SQLite Volume (/app/instance)")]
-    Backend -.->|Optional Profile| Postgres[("PostgreSQL Container (:5432)")]
+```
+main.jsx                unlock check, then the app
+└─ App.jsx              routes
+   ├─ Login, Register   signed-out pages (AuthLayout)
+   └─ Dashboard         the workspace: loads tasks, holds state, sidebar and topbar
+      ├─ DayHeader         heading; on Today also the day line
+      ├─ TaskList          list (TaskItem) or board with drag and drop
+      ├─ StatsDashboard    /app/stats
+      ├─ DailyCompanion    "Your week" side panel
+      ├─ NewTaskModal      new-task dialog, a bottom sheet on phones
+      ├─ CommandPalette    Ctrl+K / Cmd+K
+      ├─ AppearancePanel   mode and colour
+      └─ MobileBottomNav   phone tab bar
 ```
 
-| Deployment Mode | Frontend Container | Backend Container | Database |
-| :--- | :--- | :--- | :--- |
-| **Docker Compose** | Nginx Alpine (Reverse Proxy, Security Headers) on `:5173` | Gunicorn (Python 3.11 Slim) on `:5001` | SQLite Persistent Volume (`taskmanager-sqlite-data`) or PostgreSQL |
-| **Cloud Hosting** | Vercel Edge SPA | Render Web Service | Render Managed PostgreSQL / SQLite |
+**Routes:** `/login`, `/register`, `/app/today`, `/app/inbox`, `/app/upcoming`, `/app/completed`,
+`/app/board`, `/app/stats` and `/app/project/<name>`. Search and filters are query parameters
+(`?q=`, `?date=`, `?filter=`), and `?view=board` shows any view as a board.
+
+**State:** the Dashboard loads all tasks once and filters them in the browser. A change shows
+immediately and is then sent; if the server refuses it, the tasks are reloaded.
+
+### Offline
+
+- The service worker keeps the app itself and the last `/api/tasks` answer. It never serves
+  `/gate/` or other API calls from its cache.
+- Changes made offline go into an outbox in `localStorage`, next to a copy of the tasks. Several
+  edits to one task are merged, and a task created and deleted offline is never sent.
+- Back online, the outbox is sent in order. Tasks created offline have a `temp_` id that is
+  replaced by the server's. A connection problem or server error pauses the sending; a change
+  the server refuses for good is dropped so it can't block the rest.
+- Signing out clears all of it.
+
+### Appearance
+
+A theme is a mode (light, dark, system) and a colour (one of eight names, or `#rrggbb`).
+`utils/theme.js` builds a full light and dark palette from that colour, adjusting it until text
+is readable, and sets it as CSS variables. The choice is kept in the browser and on the account.
+The finished palette is also stored so that `index.html` and the unlock page can use it before
+the app loads.
+
+## Deployment
+
+The site runs on one home server. Deploying is manual, on the server:
+
+```bash
+cd ~/Documents/Hassan/coding_projects/task-manager-pro
+docker compose up -d --build --wait
+```
+
+- **Host nginx:** [deploy/nginx/INSTALL.md](../deploy/nginx/INSTALL.md).
+- **Backups:** a systemd timer runs `deploy/backup/backup-sqlite.sh` every night at 03:30 (server
+  time). It copies the live database, checks the copy, and keeps 7 days on a second disk.
+- **CI:** GitHub Actions runs the tests, ESLint and the Docker builds. It does not deploy.
+- **Dependabot** proposes weekly updates.

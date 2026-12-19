@@ -17,6 +17,10 @@ import {
 } from './Icons';
 import './CommandPalette.css';
 
+/**
+ * Ctrl+K / Cmd+K: search tasks, go to a view or project, or run an action, all from the
+ * keyboard. Focus stays in the search box; the arrow keys move the highlighted result.
+ */
 const CommandPalette = ({
   isOpen,
   onClose,
@@ -35,7 +39,7 @@ const CommandPalette = ({
   const resultsRef = useRef(null);
   const backdropRef = useRef(null);
 
-  // Reset query and focus when palette opens
+  // Start with an empty search each time it opens
   useEffect(() => {
     if (isOpen) {
       setQuery('');
@@ -47,7 +51,7 @@ const CommandPalette = ({
     }
   }, [isOpen]);
 
-  // Prevent background scrolling while Command Palette is open
+  // Keep the page behind from scrolling
   useEffect(() => {
     if (!isOpen) return;
     const originalOverflow = document.body.style.overflow;
@@ -57,7 +61,7 @@ const CommandPalette = ({
     };
   }, [isOpen]);
 
-  // Derive unique project categories from existing tasks
+  // The projects in use
   const projectCategories = useMemo(() => {
     const categoriesSet = new Set();
     tasks.forEach(task => {
@@ -69,7 +73,6 @@ const CommandPalette = ({
     return Array.from(categoriesSet).sort();
   }, [tasks]);
 
-  // Define static Navigation options
   const navigationItems = useMemo(() => {
     const baseItems = [
       {
@@ -133,7 +136,6 @@ const CommandPalette = ({
     return [...baseItems, ...projectItems];
   }, [projectCategories, navigate]);
 
-  // Define Quick Actions
   const actionItems = useMemo(() => [
     {
       id: 'act-new-task',
@@ -173,10 +175,11 @@ const CommandPalette = ({
     }
   ], [theme, onNewTask, onToggleTheme, onOpenAppearance, onToggleCompanion, onClearCompleted]);
 
-  // Convert tasks into searchable items (max 6 matches, prioritizing active tasks on empty query)
+  // Up to 6 matching tasks (open ones first when nothing is typed). Choosing one goes to
+  // the view that shows it.
   const taskSearchItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let matchedTasks = tasks;
+    let matchedTasks;
     if (q) {
       matchedTasks = tasks.filter(t =>
         (t.title || '').toLowerCase().includes(q) ||
@@ -211,7 +214,7 @@ const CommandPalette = ({
     }));
   }, [tasks, query, navigate]);
 
-  // Filter items based on query
+  // The results in their sections, plus the same items as one list for the arrow keys
   const { filteredSections, flatItems } = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -242,7 +245,7 @@ const CommandPalette = ({
     return { filteredSections: sections, flatItems: flat };
   }, [query, navigationItems, actionItems, taskSearchItems]);
 
-  // Keep selection within bounds
+  // Keep the highlight on an existing item when the results shrink
   useEffect(() => {
     setSelectedIndex(prev => {
       if (flatItems.length === 0) return 0;
@@ -250,7 +253,6 @@ const CommandPalette = ({
     });
   }, [flatItems.length]);
 
-  // Scroll active item into view
   useEffect(() => {
     if (!resultsRef.current || flatItems.length === 0) return;
     const activeEl = resultsRef.current.querySelector('[aria-selected="true"]');
@@ -289,6 +291,7 @@ const CommandPalette = ({
     }
   };
 
+  // Counts across sections, to match flatItems
   let globalItemIndex = 0;
 
   return (
@@ -302,7 +305,6 @@ const CommandPalette = ({
       aria-label="Command Palette"
     >
       <div className="palette-dialog" onClick={e => e.stopPropagation()}>
-        {/* Search Input Bar */}
         <div className="palette-header">
           <span className="palette-search-icon" aria-hidden="true">
             <IconSearch size={18} />
@@ -327,7 +329,6 @@ const CommandPalette = ({
           <kbd className="palette-esc-badge" title="Close command palette">ESC</kbd>
         </div>
 
-        {/* Results Listbox */}
         <div
           ref={resultsRef}
           id="palette-results-list"
@@ -386,7 +387,6 @@ const CommandPalette = ({
           )}
         </div>
 
-        {/* Keyboard Navigation Guidance Footer */}
         <div className="palette-footer" aria-hidden="true">
           <span className="palette-footer-item">
             <kbd>↑</kbd><kbd>↓</kbd> Navigate

@@ -13,38 +13,11 @@ import {
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import TaskItem from './TaskItem';
-import { formatDueTime } from '../utils/dates';
+import { describeDue } from '../utils/dates';
+import { STATUSES, statusOf } from '../utils/tasks';
 import { IconClock, IconTrash, IconEdit, IconListTodo } from './Icons';
 
-// Format relative due date helper
-const formatDue = (dateStr, completed) => {
-  if (!dateStr) return null;
-  const due = new Date(dateStr);
-  const now = new Date();
-  const isPast = due < now;
-  const isToday = due.toDateString() === now.toDateString();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const isTomorrow = due.toDateString() === tomorrow.toDateString();
-
-  const dateFormatted = due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-
-  if (completed) {
-    return { text: dateFormatted, className: 'date-indicator' };
-  }
-  if (isPast && !isToday) {
-    return { text: `Overdue (${dateFormatted})`, className: 'date-indicator overdue' };
-  }
-  const time = formatDueTime(due);
-  if (isToday) {
-    return { text: time ? `Today, ${time}` : 'Today', className: `date-indicator ${isPast && time ? 'overdue' : 'today'}` };
-  }
-  if (isTomorrow) {
-    return { text: time ? `Tomorrow, ${time}` : 'Tomorrow', className: 'date-indicator' };
-  }
-  return { text: dateFormatted, className: 'date-indicator' };
-};
-
+/** A task on the board, also drawn under the pointer while it is dragged (isOverlay). */
 export const BoardTaskCard = ({
   task,
   onUpdateTask,
@@ -54,6 +27,7 @@ export const BoardTaskCard = ({
   isEditing: externalIsEditing,
   setIsEditing: externalSetIsEditing
 }) => {
+  // DraggableBoardTaskCard owns the editing state so it can stop dragging meanwhile
   const [internalIsEditing, setInternalIsEditing] = useState(false);
   const isEditing = externalIsEditing !== undefined ? externalIsEditing : internalIsEditing;
   const setIsEditing = externalSetIsEditing || setInternalIsEditing;
@@ -69,7 +43,7 @@ export const BoardTaskCard = ({
   const completedSubtasks = subtasks.filter(s => s.completed).length;
   const totalSubtasks = subtasks.length;
 
-  const due = formatDue(task.due_date, task.completed || task.status === 'done');
+  const due = describeDue(task.due_date, task.completed || task.status === 'done');
 
   const startEditing = () => {
     setEditTitle(task.title);
@@ -224,8 +198,8 @@ export const BoardTaskCard = ({
       </div>
 
       {isExpanded && !isEditing && totalSubtasks > 0 && (
-        <div 
-          className="subtasks-container" 
+        <div
+          className="subtasks-container"
           style={{ padding: '0.35rem 0.4rem 0.45rem', marginTop: '0.25rem' }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -235,7 +209,7 @@ export const BoardTaskCard = ({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  const nextSubtasks = subtasks.map(s => 
+                  const nextSubtasks = subtasks.map(s =>
                     s.id === st.id ? { ...s, completed: !s.completed } : s
                   );
                   onUpdateTask(task.id, { subtasks: nextSubtasks });
@@ -258,6 +232,7 @@ export const BoardTaskCard = ({
   );
 };
 
+/** Makes a card draggable, except while it is being edited. */
 const DraggableBoardTaskCard = ({ task, onUpdateTask, onDeleteTask }) => {
   const [isEditing, setIsEditing] = useState(false);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -290,6 +265,7 @@ const DraggableBoardTaskCard = ({ task, onUpdateTask, onDeleteTask }) => {
   );
 };
 
+/** One status column; the whole column accepts drops. */
 const BoardColumn = ({ col, onUpdateTask, onDeleteTask }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: col.id
@@ -328,9 +304,11 @@ const BoardColumn = ({ col, onUpdateTask, onDeleteTask }) => {
   );
 };
 
+/** The tasks as a plain list or as a board with three columns. */
 const TaskList = ({ tasks, onUpdateTask, onDeleteTask, viewMode = 'list', activeNav = 'inbox' }) => {
   const [activeTask, setActiveTask] = useState(null);
 
+  // A small movement (mouse) or a short press (touch) starts a drag, so clicks still work
   const pointerSensor = useSensor(PointerSensor, {
     activationConstraint: {
       distance: 5
@@ -346,7 +324,7 @@ const TaskList = ({ tasks, onUpdateTask, onDeleteTask, viewMode = 'list', active
 
   const sensors = useSensors(pointerSensor, touchSensor);
 
-  // Custom collision detection: prefer pointer location, fallback to bounding rect intersection
+  // The column under the pointer wins; otherwise the one the card overlaps most
   const customCollisionDetection = (args) => {
     const pointerCollisions = pointerWithin(args);
     if (pointerCollisions.length > 0) {
@@ -366,44 +344,18 @@ const TaskList = ({ tasks, onUpdateTask, onDeleteTask, viewMode = 'list', active
     setActiveTask(null);
     if (!over) return;
 
-    const activeId = active.id;
-    const overId = over.id;
-
-    let targetColId = overId;
-    if (!['todo', 'in_progress', 'done'].includes(targetColId)) {
-      const overTask = tasks.find(t => String(t.id) === String(overId));
-      if (overTask) {
-        if (overTask.completed || overTask.status === 'done') {
-          targetColId = 'done';
-        } else if (overTask.status === 'in_progress') {
-          targetColId = 'in_progress';
-        } else {
-          targetColId = 'todo';
-        }
-      }
+    // Dropped on a column, or on a card: then that card's column
+    let targetStatus = over.id;
+    if (!STATUSES.includes(targetStatus)) {
+      const overTask = tasks.find(t => String(t.id) === String(over.id));
+      if (!overTask) return;
+      targetStatus = statusOf(overTask);
     }
 
-    if (!['todo', 'in_progress', 'done'].includes(targetColId)) return;
+    const draggedTask = tasks.find(t => String(t.id) === String(active.id));
+    if (!draggedTask || statusOf(draggedTask) === targetStatus) return;
 
-    const draggedTask = tasks.find(t => String(t.id) === String(activeId));
-    if (!draggedTask) return;
-
-    let currentColId = 'todo';
-    if (draggedTask.completed || draggedTask.status === 'done') {
-      currentColId = 'done';
-    } else if (draggedTask.status === 'in_progress') {
-      currentColId = 'in_progress';
-    }
-
-    if (currentColId === targetColId) return;
-
-    if (targetColId === 'done') {
-      onUpdateTask(draggedTask.id, { status: 'done', completed: true });
-    } else if (targetColId === 'in_progress') {
-      onUpdateTask(draggedTask.id, { status: 'in_progress', completed: false });
-    } else if (targetColId === 'todo') {
-      onUpdateTask(draggedTask.id, { status: 'todo', completed: false });
-    }
+    onUpdateTask(draggedTask.id, { status: targetStatus, completed: targetStatus === 'done' });
   };
 
   const handleDragCancel = () => {
@@ -422,11 +374,11 @@ const TaskList = ({ tasks, onUpdateTask, onDeleteTask, viewMode = 'list', active
     return <p className="quiet-empty-state">{emptyText}</p>;
   }
 
-  // Kanban Board View Mode
   if (viewMode === 'board') {
-    const doneTasks = tasks.filter(t => t.completed || t.status === 'done');
-    const inProgressTasks = tasks.filter(t => !doneTasks.includes(t) && t.status === 'in_progress');
-    const todoTasks = tasks.filter(t => !doneTasks.includes(t) && !inProgressTasks.includes(t));
+    const inColumn = (status) => tasks.filter(t => statusOf(t) === status);
+    const todoTasks = inColumn('todo');
+    const inProgressTasks = inColumn('in_progress');
+    const doneTasks = inColumn('done');
 
     const columns = [
       { id: 'todo', title: 'To do', count: todoTasks.length, items: todoTasks, emptyText: 'No tasks to do' },
@@ -466,7 +418,6 @@ const TaskList = ({ tasks, onUpdateTask, onDeleteTask, viewMode = 'list', active
     );
   }
 
-  // Standard Linear List View Mode
   return (
     <div className="tasks-group">
       {tasks.map(task => (

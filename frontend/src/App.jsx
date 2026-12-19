@@ -1,3 +1,5 @@
+// Routes. Signed-out pages sit behind GuestRoute, the workspace behind ProtectedRoute.
+// Everything under /app is the Dashboard; it reads the section from the URL.
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './components/Login';
@@ -29,49 +31,49 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/app/today" replace />} />
-        
-        <Route 
-          path="/login" 
+
+        <Route
+          path="/login"
           element={
             <GuestRoute>
               <Login />
             </GuestRoute>
-          } 
+          }
         />
-        
-        <Route 
-          path="/register" 
+
+        <Route
+          path="/register"
           element={
             <GuestRoute>
               <Register />
             </GuestRoute>
-          } 
+          }
         />
 
-        <Route 
-          path="/app" 
-          element={<Navigate to="/app/today" replace />} 
+        <Route
+          path="/app"
+          element={<Navigate to="/app/today" replace />}
         />
 
-        <Route 
-          path="/app/:section" 
+        <Route
+          path="/app/:section"
           element={
             <ProtectedRoute>
               <Dashboard />
             </ProtectedRoute>
-          } 
+          }
         />
 
-        <Route 
-          path="/app/project/:projectTag" 
+        <Route
+          path="/app/project/:projectTag"
           element={
             <ProtectedRoute>
               <Dashboard />
             </ProtectedRoute>
-          } 
+          }
         />
 
-        {/* Catch-all fallback */}
+        {/* Unknown addresses go home */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

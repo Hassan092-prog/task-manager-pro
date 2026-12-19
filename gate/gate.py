@@ -64,6 +64,7 @@ def _b64d(text: str) -> bytes:
 
 
 def hash_password(password: str, salt: bytes | None = None) -> str:
+    """scrypt hash in the GATE_USERS format: scrypt.N.r.p.salt.digest (base64url)."""
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=SCRYPT_N, r=SCRYPT_R,
                             p=SCRYPT_P, dklen=32, maxmem=SCRYPT_MAXMEM)
@@ -71,6 +72,7 @@ def hash_password(password: str, salt: bytes | None = None) -> str:
 
 
 def verify_password(password: str, encoded: str) -> bool:
+    """True if the password matches the hash. Malformed or oversized hashes never match."""
     try:
         scheme, n, r, p, salt, digest = encoded.split(".")
         n, r, p = int(n), int(r), int(p)
@@ -96,6 +98,7 @@ def _dummy_hash() -> str:
 
 
 def parse_users(spec: str) -> dict:
+    """GATE_USERS ("name=hash,name2=hash2") -> {name: hash}. Bad entries are skipped."""
     users = {}
     for item in (spec or "").split(","):
         item = item.strip()
@@ -116,6 +119,7 @@ def _generation(encoded_hash: str) -> str:
 
 
 def make_token(secret: bytes, user: str, encoded_hash: str, ttl: int, now: float | None = None) -> str:
+    """Cookie value: base64url JSON {user, password generation, expiry} + HMAC-SHA256 signature."""
     exp = int((time.time() if now is None else now) + ttl)
     body = json.dumps({"u": user, "g": _generation(encoded_hash), "e": exp}, separators=(",", ":"))
     payload = _b64e(body.encode("utf-8"))
@@ -152,6 +156,7 @@ class Throttle:
         self._mutex = threading.Lock()
 
     def locked_for(self, key: str) -> int:
+        """Seconds until this client may try again (0 if not locked out)."""
         with self._mutex:
             remaining = self._locked_until.get(key, 0) - self.clock()
             if remaining <= 0:
@@ -160,6 +165,7 @@ class Throttle:
             return int(remaining) + 1
 
     def fail(self, key: str) -> None:
+        """Record a failed attempt; the MAX_FAILS-th within the window starts a lockout."""
         now = self.clock()
         with self._mutex:
             if len(self._fails) > 10_000:          # bound memory
@@ -171,6 +177,7 @@ class Throttle:
             self._fails[key] = recent
 
     def reset(self, key: str) -> None:
+        """Forget a client's failures (after a successful unlock)."""
         with self._mutex:
             self._fails.pop(key, None)
             self._locked_until.pop(key, None)
@@ -193,6 +200,7 @@ def next_from_query(query: str) -> str:
 
 
 def read_cookie(header: str | None, name: str = COOKIE_NAME):
+    """The value of one cookie from a Cookie header, or None."""
     for part in (header or "").split(";"):
         key, sep, value = part.strip().partition("=")
         if sep and key == name:
@@ -202,6 +210,7 @@ def read_cookie(header: str | None, name: str = COOKIE_NAME):
 
 @dataclass
 class GateConfig:
+    """Everything a running gate needs: users, cookie secret and the failure throttle."""
     users: dict
     secret: bytes
     throttle: Throttle = field(default_factory=Throttle)
@@ -229,6 +238,8 @@ def _script_hashes(page: str) -> str:
     ) or "'none'"
 
 
+# Headers for the unlock page. The CSP allows only the page's own inline script
+# (by hash, computed at start-up) and Google Fonts; nothing may frame the page.
 PAGE_HEADERS = {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
@@ -236,7 +247,9 @@ PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
     "Content-Security-Policy": (
-        "default-src 'none'; script-src " + _script_hashes(TEMPLATE.read_text(encoding="utf-8")) + "; style-src 'unsafe-inline' https://fonts.googleapis.com; "
+        "default-src 'none'; "
+        "script-src " + _script_hashes(TEMPLATE.read_text(encoding="utf-8")) + "; "
+        "style-src 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src https://fonts.gstatic.com; img-src 'self' data:; form-action 'self'; "
         "frame-ancestors 'none'; base-uri 'none'"
     ),
@@ -244,6 +257,7 @@ PAGE_HEADERS = {
 
 
 def render_page(error: str = "", username: str = "", next_path: str = "/") -> bytes:
+    """Fill login.html's {{PLACEHOLDERS}}. Every inserted value is HTML-escaped."""
     page = TEMPLATE.read_text(encoding="utf-8")
     banner = f'<div class="error" role="alert">{html.escape(error)}</div>' if error else ""
     page = (page.replace("{{ERROR}}", banner)
@@ -256,6 +270,7 @@ def render_page(error: str = "", username: str = "", next_path: str = "/") -> by
 
 # ---------------------------------------------------------------- HTTP handler
 def make_handler(cfg: GateConfig):
+    """Request handler class bound to one GateConfig (the tests build their own)."""
     class GateHandler(BaseHTTPRequestHandler):
         server_version = "gate"
         sys_version = ""
@@ -317,6 +332,7 @@ def make_handler(cfg: GateConfig):
             if path != "/gate/login":
                 return self._send(404)
 
+            # Refuse cross-site form posts (login CSRF).
             origin = self.headers.get("Origin")
             if origin and origin != "null" and urlsplit(origin).netloc != self.headers.get("Host", ""):
                 return self._send(403)
@@ -341,6 +357,7 @@ def make_handler(cfg: GateConfig):
             if not cfg.ready:
                 return self._page(503, error="The unlock login isn't set up yet.", next_path=nxt)
 
+            # Unknown usernames are checked against a dummy hash so they take as long as real ones.
             encoded = cfg.users.get(username)
             ok = verify_password(password, encoded or _dummy_hash()) and encoded is not None
             if not ok:
@@ -354,7 +371,7 @@ def make_handler(cfg: GateConfig):
             ttl = REMEMBER_SECONDS if remember else SESSION_SECONDS
             token = make_token(cfg.secret, username, encoded, ttl)
             cookie = f"{COOKIE_NAME}={token}; Path=/; Secure; HttpOnly; SameSite=Lax"
-            if remember:
+            if remember:  # without Max-Age the browser drops the cookie when it closes
                 cookie += f"; Max-Age={ttl}"
             log.info("gate: unlocked for %s from %s", username, client)
             return self._redirect(nxt, {"Set-Cookie": cookie})
@@ -363,6 +380,7 @@ def make_handler(cfg: GateConfig):
 
 
 def make_server(cfg: GateConfig, host: str = "0.0.0.0", port: int = 8080) -> ThreadingHTTPServer:
+    """Threaded HTTP server; the slow scrypt check doesn't hold up other requests."""
     server = ThreadingHTTPServer((host, port), make_handler(cfg))
     server.daemon_threads = True
     return server

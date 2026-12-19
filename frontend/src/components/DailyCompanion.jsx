@@ -1,16 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { IconX } from './Icons';
-import { dueDateKey } from '../utils/dates';
+import { dueDateKey, localDateKey } from '../utils/dates';
 import { listProjects } from '../utils/projects';
 
-const DailyCompanion = ({ 
-  tasks = [], 
-  selectedDateFilter = null, 
+/**
+ * The "Your week" side panel (a drawer on smaller screens): this week's days with their
+ * tasks, the projects in use, and a small notes box kept in this browser only.
+ */
+const DailyCompanion = ({
+  tasks = [],
+  selectedDateFilter = null,
   onSelectDate = () => {},
   onClearDateFilter = () => {},
   onClose = () => {}
 }) => {
-  // Scratchpad state persisted in localStorage
+  // Notes live in localStorage, not on the server; signing out clears them
   const [scratchpad, setScratchpad] = useState(() => {
     return localStorage.getItem('tm_scratchpad') || '';
   });
@@ -19,20 +23,10 @@ const DailyCompanion = ({
     localStorage.setItem('tm_scratchpad', scratchpad);
   }, [scratchpad]);
 
-  // Timezone-safe local date string helper (YYYY-MM-DD)
-  const formatLocalDate = (date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  // Compute 7-day week strip (Monday through Sunday of current week)
+  // This week, Monday to Sunday, with each day's task counts
   const weekDays = useMemo(() => {
     const now = new Date();
-    const currentDay = now.getDay(); // 0 is Sunday, 1 is Monday...
-    // Adjust to Monday as start of week (0 = Monday, 6 = Sunday)
-    const distanceToMonday = (currentDay + 6) % 7;
+    const distanceToMonday = (now.getDay() + 6) % 7; // getDay() counts from Sunday
     const monday = new Date(now);
     monday.setDate(now.getDate() - distanceToMonday);
     monday.setHours(0, 0, 0, 0);
@@ -44,9 +38,8 @@ const DailyCompanion = ({
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
       const isToday = d.toDateString() === now.toDateString();
-      const dateStr = formatLocalDate(d);
+      const dateStr = localDateKey(d);
 
-      // Count tasks for this day
       const dayTasks = tasks.filter(t => {
         if (!t.due_date) return false;
         return dueDateKey(t.due_date) === dateStr;
@@ -74,11 +67,11 @@ const DailyCompanion = ({
 
   return (
     <aside className="daily-companion">
-      {/* Mobile/Tablet Drawer Header (Hidden on Wide Desktop >= 1140px) */}
+      {/* Drawer header: hidden on wide screens (1140px and up) */}
       <div className="companion-drawer-header">
         <span className="companion-drawer-title">Your week</span>
-        <button 
-          type="button" 
+        <button
+          type="button"
           onClick={onClose}
           className="btn-icon-subtle companion-drawer-close"
           aria-label="Close overview"
@@ -88,15 +81,15 @@ const DailyCompanion = ({
         </button>
       </div>
 
-      {/* 2. Interactive Week Strip */}
+      {/* Week strip: pick a day to filter the task list */}
       <div className="companion-card">
         <div className="companion-card-header">
           <div className="card-title-group">
             <span className="companion-card-title">This week</span>
           </div>
           {selectedDateFilter && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={onClearDateFilter}
               className="btn-clear-date"
               title="Clear date filter"
@@ -129,7 +122,7 @@ const DailyCompanion = ({
         </div>
       </div>
 
-      {/* 3. Projects you've used, with open-task counts */}
+      {/* Projects in use, with open-task counts */}
       {projects.length > 0 && (
         <div className="companion-card">
           <div className="companion-card-header">
@@ -149,15 +142,15 @@ const DailyCompanion = ({
         </div>
       )}
 
-      {/* 4. Fleeting Daily Scratchpad */}
+      {/* Notes */}
       <div className="companion-card scratchpad-card">
         <div className="companion-card-header">
           <div className="card-title-group">
             <span className="companion-card-title">Notes</span>
           </div>
           {scratchpad.trim() && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => setScratchpad('')}
               className="btn-clear-scratch"
               title="Clear notes"

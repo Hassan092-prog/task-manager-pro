@@ -19,7 +19,7 @@ from `sites-enabled/`. It relies on shared server files that are **not** in this
 | `/etc/nginx/snippets/alphalabs-edges.conf` | **real client IP**: trusts `X-Forwarded-For` only from the edge peers |
 
 **Login protection** is not in host nginx: the project's `gate` container shows a themed
-unlock page before anything else (see [`../gate/README.md`](../gate/README.md)). Host nginx
+unlock page before anything else (see [`../gate/README.md`](../../gate/README.md)). Host nginx
 only adds a rate limit on the unlock form.
 
 Switching to Cloudflare Tunnel later means replacing the `alphalabs-edges.conf` include with

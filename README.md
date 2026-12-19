@@ -1,115 +1,117 @@
-# Task Manager Pro ⚡
+# Task Manager Pro
 
-> A modern, lightweight, and versatile full-stack task management application engineered for high performance, mobile ergonomics, and keyboard-driven productivity across desktop, tablet, and mobile devices.
+A personal task manager for phone and desktop: plan the day, tick things off, keep working
+offline. React frontend, Flask API, SQLite, all in Docker.
 
-[![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel)](https://task-manager-frontend-lake-seven.vercel.app)
-[![Backend](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render)](https://task-manager-backend-767m.onrender.com)
-[![React](https://img.shields.io/badge/React-19.1-blue?style=flat&logo=react)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-7.1-646CFF?style=flat&logo=vite)](https://vitejs.dev/)
-[![Flask](https://img.shields.io/badge/Flask-2.3-lightgrey?style=flat&logo=flask)](https://flask.palletsprojects.com/)
-[![Tests](https://img.shields.io/badge/Tests-95%20Vitest%20%7C%2034%20Pytest-brightgreen)](./docs/STATUS.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+Live at [taskmanager.alphalabs.nurexia.co](https://taskmanager.alphalabs.nurexia.co)
+(private: an unlock page, then the app's own sign-in).
 
----
+## What it does
 
-## 🌐 Live Deployments & Local Ports
+- **Today, Inbox, Upcoming, Completed:** Today shows the date and a line from 6 am to midnight
+  with a mark for each task due.
+- **List or board:** the board has To do, In progress and Done columns with drag and drop.
+- **Tasks** have notes, a priority, a project, a due date and a checklist. Projects are simply
+  the names you give your tasks.
+- **Search and filters** live in the address, so reload and bookmarks keep them.
+- **Keyboard:** `Ctrl+K` / `Cmd+K` command palette, `N` new task, `/` search.
+- **Phones:** bottom tab bar, swipe right to finish and left to delete, installable as an app.
+- **Offline:** changes are kept on the device and sent when the connection is back.
+- **Stats:** tasks finished per day, streaks, and progress by project and priority.
+- **Appearance:** light, dark or match the device, with eight colours or your own, saved to the
+  account.
+- **Export** all tasks as JSON from the profile menu.
 
-- **Frontend Application:** [https://task-manager-frontend-lake-seven.vercel.app](https://task-manager-frontend-lake-seven.vercel.app) (or `http://localhost:5173`)
-- **Backend API Service:** [https://task-manager-backend-767m.onrender.com/](https://task-manager-backend-767m.onrender.com/) (or `http://localhost:5001`)
+## Built with
 
----
+| Part | Uses |
+|---|---|
+| Frontend | React 19, Vite 7, React Router 7, dnd-kit, Axios, vite-plugin-pwa, plain CSS |
+| Backend | Python 3.12, Flask 3.1, SQLAlchemy, Flask-JWT-Extended, bcrypt, gunicorn |
+| Database | SQLite in a Docker volume (PostgreSQL possible) |
+| Unlock gate | Python standard library only |
+| Serving | nginx in the frontend container, behind the server's nginx |
 
-## 📚 Project Documentation
+## Run it with Docker
 
-Detailed technical architecture and documentation are maintained in the [`docs/`](./docs) directory:
-
-- 🏗️ **[System Architecture](./docs/ARCHITECTURE.md):** Complete component hierarchy, data models, ER diagram, and container topology.
-- 📊 **[Codebase Status & Audit Report](./docs/STATUS.md):** Verified features, test metrics, and upgrade matrix.
-- 🗺️ **[Product Roadmap](./docs/ROADMAP.md):** Phased sprint plan and multi-device ergonomics.
-- 🔌 **[REST API Specification](./docs/API.md):** Authentication, task CRUD, subtask endpoints, payloads, and response structures.
-
----
-
-## 🚀 Key Features
-
-- **⚡ Global Command Palette (`Cmd+K` / `Ctrl+K`):** Spotlight-style command center for instantaneous task search, fast navigation, quick actions, and theme toggling with cyclic keyboard navigation.
-- **📋 Dual View Engine:** Switch seamlessly between a clean **Swiss List View** and a 3-column **Drag-and-Drop Kanban Board** (`To Do`, `In Progress`, `Done`) powered by `@dnd-kit/core`.
-- **📱 Mobile-Native Ergonomics:**
-  - Fixed bottom navigation bar with Apple safe-area inset support (`env(safe-area-inset-bottom)`).
-  - Axis-locked touch swipe gestures: swipe right to toggle completion, swipe left to delete.
-  - Touch drag-to-dismiss bottom sheet modal for task creation.
-  - Floating Action Button (FAB) positioned for single-handed thumb operation.
-- **📊 Productivity Analytics & Velocity Curves (`/app/stats`):**
-  - Pure SVG 14-day completion velocity area chart with interactive tooltip nodes (zero external charting libraries).
-  - Daily consistency streak counter (active & all-time best records).
-  - Category distribution progress bars and urgency tier matrix.
-- **✅ Nested Subtasks & Checklists:** Break complex tasks into subtasks with visual completion badges, inline checklist toggles on Kanban cards, and modal checklist builders.
-- **🌅 Daily Rhythm Companion:** Daily rhythm ring, 7-day interactive week strip, scratchpad, and workload distribution.
-- **🔐 Secure Authentication:** Bcrypt password hashing, JWT token rotation (`/api/auth/refresh`), and Axios automatic 401 retry queues.
-- **📶 PWA & Offline Mutation Outbox:** Progressive Web App with Workbox runtime caching, offline-write mutation queue (`localStorage`), temporary ID mapping (`tempIdMap`), update coalescing, and automatic background reconnection drain.
-- **🪶 Zero UI Bloat:** Pure Vanilla CSS design tokens (Obsidian / Zinc) and pure SVG icons. No Tailwind, Bootstrap, or component library bloat.
-
----
-
-## 🛠️ Tech Stack
-
-| Tier | Technologies |
-| :--- | :--- |
-| **Frontend** | React 19, Vite 7, React Router DOM 7, `@dnd-kit/core`, Axios, `vite-plugin-pwa`, Vanilla CSS |
-| **Backend** | Python 3.11+, Flask 2.3, Flask-SQLAlchemy, Flask-Bcrypt, Flask-JWT-Extended, Flask-CORS, Gunicorn |
-| **Database** | SQLite (Local Development & Persistent Docker Volume) / PostgreSQL |
-| **Containerization** | Docker, Docker Compose, Multi-stage Dockerfiles, Nginx Alpine Reverse Proxy |
-| **Testing & CI** | Vitest (95 unit tests), Pytest (34 unit tests with 92% coverage), ESLint, GitHub Actions |
-
----
-
-## 🐳 Docker Setup (Recommended)
-
-Run the entire full-stack application (Frontend + Backend + SQLite database) with a single command:
+Needs Docker with Compose. From the project folder:
 
 ```bash
-# Start Frontend (:5173), Backend (:5001) & SQLite persistence
-docker compose up -d --build
-
-# View container logs
-docker compose logs -f
-
-# Check container health status
-docker compose ps
-
-# Stop all services
-docker compose down
+cp .env.example .env && chmod 600 .env
 ```
 
-- **Frontend Application:** Open [http://localhost:5173](http://localhost:5173) (or `http://<server-ip>:5173`)
-- **Backend API & Status Dashboard:** Open [http://localhost:5001](http://localhost:5001)
+1. Edit `.env`: set `SECRET_KEY` and `JWT_SECRET_KEY` to random values
+   (`python3 -c "import secrets; print(secrets.token_hex(32))"`, once for each).
+2. To create your account in the app, set `ALLOW_REGISTRATION=true` for now.
+3. Set the unlock-page login (without it nobody gets in):
+   ```bash
+   ./deploy/gate/set-password.sh yourname
+   ```
+4. Build and start:
+   ```bash
+   docker compose up -d --build --wait
+   ```
 
-#### Optional PostgreSQL Database Mode
-If you prefer PostgreSQL over SQLite:
-```bash
-docker compose --profile postgres up -d --build
-```
+Open <http://localhost:5173>, unlock, and register at `/register`. Then set
+`ALLOW_REGISTRATION=false` and run the last command again.
 
----
+Only the frontend is published, and only on `127.0.0.1`. The unlock cookie needs HTTPS or
+`localhost`; putting the app on a domain is described in
+[deploy/nginx/INSTALL.md](deploy/nginx/INSTALL.md).
 
-## 🧪 Automated Test Execution
+## Develop without Docker
 
-### Frontend Tests (Vitest & ESLint)
-```bash
-cd frontend
-npm test -- --run    # Executes all 95 Vitest tests
-npm run lint         # Runs ESLint (0 warnings, 0 errors)
-```
+The dev setup has no unlock gate. In one terminal:
 
-### Backend Tests (Pytest)
 ```bash
 cd backend
-source venv/bin/activate
-pytest tests/ -v     # Executes all 34 Pytest tests
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env      # also add CORS_ORIGINS=http://localhost:5173 and ALLOW_REGISTRATION=true
+python app.py             # http://localhost:5001
 ```
 
----
+In another (Node 22):
 
-## 📄 License
+```bash
+cd frontend
+npm ci
+npm run dev               # http://localhost:5173
+```
 
-This project is licensed under the MIT License — see the [LICENSE](./LICENSE) file for details.
+## Tests
+
+```bash
+cd frontend && npm test && npm run lint
+```
+```bash
+cd backend && python -m pytest
+```
+```bash
+cd gate && pip install -r requirements-dev.txt && python -m pytest
+```
+
+GitHub Actions runs all of these, plus the Docker builds, on every push and pull request to
+`main`.
+
+## Layout
+
+```
+backend/    Flask API
+frontend/   React app and the nginx that serves it
+gate/       unlock page in front of the whole site
+deploy/     host nginx site, nightly backup, unlock password script
+docs/       the documents below
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md): how the pieces fit together
+- [API](docs/API.md): every endpoint
+- [Status](docs/STATUS.md): what works today and known gaps
+- [Roadmap](docs/ROADMAP.md): what's done and what's open
+- [Unlock gate](gate/README.md), [host nginx](deploy/nginx/INSTALL.md), [frontend](frontend/README.md)
+
+## License
+
+MIT, see [LICENSE](LICENSE).

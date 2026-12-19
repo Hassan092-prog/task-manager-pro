@@ -1,10 +1,10 @@
 /* ==========================================================================
-   TASK MANAGER PRO — REFINED WORKSPACE DESIGN (ANTI-SLOP ARCHITECTURE)
-   Inspired by Swiss design, Linear, and Things 3.
-   Strict 4px/8px grid. Zero neon glowing blobs. Zero cartoon emojis.
+   App styles. Colours, spacing and radii come from the variables in index.css;
+   use those rather than fixed colours, or custom themes won't reach the element.
+   Some sections near the end refine rules from earlier ones, so order matters.
    ========================================================================== */
 
-/* --- Root Layout --- */
+/* --- Page layout --- */
 .workspace-layout {
   display: flex;
   height: 100vh;
@@ -13,7 +13,7 @@
   color: var(--text-primary);
 }
 
-/* --- Left Sidebar Navigation --- */
+/* --- Sidebar --- */
 .sidebar {
   width: 248px;
   background-color: var(--bg-sidebar);
@@ -115,7 +115,7 @@
   flex-shrink: 0;
 }
 
-/* Sidebar Footer (User & System Controls) */
+/* Sidebar footer: profile, theme, sign out */
 .sidebar-footer {
   position: relative;
   padding: 0.75rem 0.85rem;
@@ -168,7 +168,7 @@
   text-overflow: ellipsis;
 }
 
-/* Anchored Profile Popover */
+/* Profile menu */
 .profile-popover {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -309,7 +309,7 @@
   background-color: var(--bg-surface-hover);
 }
 
-/* --- Main Viewport Canvas --- */
+/* --- Main area --- */
 .main-viewport {
   flex: 1;
   min-width: 0;
@@ -320,7 +320,7 @@
   background-color: var(--bg-app);
 }
 
-/* Viewport Header */
+/* Topbar */
 .viewport-topbar {
   padding: 0.85rem 2.5rem;
   border-bottom: none;
@@ -353,7 +353,7 @@
   gap: 0.6rem;
 }
 
-/* Search Bar (Clean, Surgical, No Glowing Gimmicks) */
+/* Search field */
 .search-wrapper {
   position: relative;
   width: 220px;
@@ -385,38 +385,7 @@
   border-color: var(--border-focus);
 }
 
-.segmented-view-switch {
-  display: flex;
-  height: 34px;
-  background-color: var(--bg-sidebar);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 2px;
-}
-
-.segment-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  padding: 0 0.6rem;
-  height: 100%;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.84rem;
-  font-weight: 500;
-  transition: all var(--transition-fast);
-}
-
-.segment-btn.active {
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-subtle);
-}
-
-/* --- Center Workspace Dual-Pane Layout --- */
+/* --- The view and the side panel next to it --- */
 .workspace-center-row {
   flex: 1;
   display: flex;
@@ -424,7 +393,7 @@
   overflow: hidden;
 }
 
-/* --- Focused Task Stream Body --- */
+/* --- View body --- */
 .viewport-body {
   flex: 1;
   min-width: 0;
@@ -462,7 +431,7 @@
   border-color: var(--border-medium);
 }
 
-/* Inline Quick-Add Task Bar */
+/* Quick add (desktop) */
 .quick-add-container {
   background-color: transparent;
   border: none;
@@ -582,7 +551,7 @@
   cursor: pointer;
 }
 
-/* Mobile Search & Navigation Bar (Substitutes Top Add Bar on Small Screens) */
+/* Search and view chips (phones) */
 .mobile-search-nav-container {
   display: none;
 }
@@ -647,7 +616,7 @@
   border-color: var(--border-medium);
 }
 
-/* Horizontal Swipeable Nav Strip */
+/* The view chips scroll sideways */
 .mobile-nav-chips-bar {
   display: flex;
   align-items: center;
@@ -709,7 +678,7 @@
   opacity: 0.9;
 }
 
-/* Quick Filter Strip (1-Click Slicing) */
+/* Filter pills */
 .quick-filter-strip {
   display: flex;
   align-items: center;
@@ -768,7 +737,7 @@
   color: var(--text-muted);
 }
 
-/* --- Task List / Rows --- */
+/* --- Task list --- */
 .tasks-group {
   display: flex;
   flex-direction: column;
@@ -778,7 +747,7 @@
   background-color: transparent;
 }
 
-/* --- Task Item Container with Swipe Gestures Support --- */
+/* --- Task row, with the swipe hints behind it --- */
 .task-item-container {
   position: relative;
   overflow: hidden;
@@ -873,7 +842,7 @@
   color: var(--text-muted);
 }
 
-/* Circular Surgical Checkbox (Things 3 / Linear precision) */
+/* Round checkbox */
 .task-check-circle {
   width: 20px;
   height: 20px;
@@ -906,7 +875,7 @@
   stroke-width: 3;
 }
 
-/* Task Row Core Details */
+/* Title, notes and details */
 .task-row-main {
   flex: 1;
   min-width: 0;
@@ -995,7 +964,7 @@
 .prio-dot-medium { background-color: var(--prio-medium); }
 .prio-dot-low { background-color: var(--prio-low); }
 
-/* Task Row & Board Action Buttons (Always visible for all screens & touch devices) */
+/* Row and card buttons (see also the hover rules further down) */
 .task-row-actions {
   display: flex;
   align-items: center;
@@ -1039,7 +1008,7 @@
   gap: 3px;
 }
 
-/* --- Inline Task Edit Form in Row --- */
+/* --- Editing a task in its row --- */
 .task-edit-row {
   width: 100%;
   display: flex;
@@ -1083,7 +1052,7 @@
   font-weight: 600;
 }
 
-/* --- Kanban Board View (Linear / JIRA Precision) --- */
+/* --- Board --- */
 .board-columns {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1231,7 +1200,7 @@
   font-size: 0.72rem;
 }
 
-/* --- Topbar Responsive Mobile Controls --- */
+/* --- Topbar on phones --- */
 .mobile-menu-btn,
 .mobile-theme-btn {
   display: none;
@@ -1391,7 +1360,7 @@
   margin-bottom: 1.1rem;
 }
 
-/* --- Daily Companion Panel (Right Sidebar Desktop Cockpit) --- */
+/* --- Your week panel --- */
 .daily-companion {
   width: 300px;
   flex-shrink: 0;
@@ -1426,10 +1395,6 @@
   gap: 0.45rem;
 }
 
-.card-icon {
-  color: var(--text-muted);
-}
-
 .companion-card-title {
   font-size: 0.95rem;
   font-weight: 700;
@@ -1437,85 +1402,7 @@
   font-family: var(--font-display);
 }
 
-.companion-percent-pill {
-  font-size: 0.8rem;
-  font-weight: 700;
-  font-family: inherit;
-  background-color: transparent;
-  border: none;
-  padding: 0.12rem 0.45rem;
-  border-radius: var(--radius-xs);
-  color: var(--text-secondary);
-}
-
-.companion-percent-pill.is-complete {
-  color: var(--done-ink);
-  background-color: var(--done);
-  border-color: color-mix(in srgb, var(--done) 22%, transparent);
-  border: none;
-}
-
-/* Progress bar */
-.progress-bar-track {
-  width: 100%;
-  height: 6px;
-  background-color: var(--dayline-track);
-  border-radius: 999px;
-  overflow: hidden;
-  border: none;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  background-color: var(--done);
-  border-radius: 999px;
-  transition: width 300ms ease;
-}
-
-/* Stats grid */
-.companion-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.35rem;
-}
-
-.stat-tile {
-  background-color: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0.15rem 0.6rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  border-left: 2px solid var(--border-subtle);
-}
-
-.stat-label {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.stat-val {
-  font-size: 1.25rem;
-  font-weight: 700;
-  font-family: var(--font-display);
-  color: var(--text-primary);
-}
-
-.stat-val.highlight-today {
-  color: var(--accent-ink);
-}
-
-.stat-val.highlight-urgent {
-  color: var(--prio-urgent);
-}
-
-.stat-val.stat-done {
-  color: var(--text-primary);
-}
-
-/* Week Strip */
+/* Week strip */
 .week-strip-row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -1604,17 +1491,11 @@
   color: var(--text-primary);
 }
 
-/* Projects focus distribution */
+/* Projects */
 .projects-distribution-list {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-}
-
-.project-dist-row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .project-dist-info {
@@ -1643,21 +1524,7 @@
   color: var(--text-muted);
 }
 
-.project-dist-bar-track {
-  width: 100%;
-  height: 3px;
-  background-color: var(--bg-input);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.project-dist-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 200ms ease;
-}
-
-/* Scratchpad */
+/* Notes */
 .scratchpad-card {
   min-height: 85px;
 }
@@ -1694,34 +1561,7 @@
   color: var(--text-primary);
 }
 
-/* Shortcuts footer */
-.companion-shortcuts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-  padding-top: 0.15rem;
-}
-
-.shortcut-chip {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.shortcut-chip kbd {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  padding: 0.1rem 0.28rem;
-  border-radius: 3px;
-  font-family: inherit;
-  font-size: 0.64rem;
-  color: var(--text-primary);
-}
-
-/* Topbar Icon Buttons */
+/* Topbar icon buttons */
 .topbar-controls .btn-icon-subtle {
   width: 30px;
   height: 30px;
@@ -1739,45 +1579,6 @@
   border-color: var(--border-medium);
 }
 
-/* Command Palette Trigger Button */
-.btn-command-palette-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  height: 30px;
-  padding: 0 0.65rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-sidebar);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all var(--transition-fast, 120ms ease);
-  user-select: none;
-}
-
-.btn-command-palette-trigger:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-surface-hover);
-  border-color: var(--border-medium);
-}
-
-.command-palette-hint-text {
-  font-size: 0.78rem;
-  font-weight: 500;
-}
-
-.command-palette-kbd {
-  font-size: 0.64rem;
-  font-family: inherit;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  padding: 0.08rem 0.3rem;
-  border-radius: 3px;
-  color: var(--text-muted);
-}
-
 .mobile-menu-btn {
   width: 30px;
   height: 30px;
@@ -1789,7 +1590,7 @@
   justify-content: center;
 }
 
-/* --- Companion Drawer Styles --- */
+/* --- Your week panel as a drawer --- */
 .companion-drawer-header {
   display: none;
   align-items: center;
@@ -1819,7 +1620,7 @@
   display: none;
 }
 
-/* --- Floating Action Button (FAB) for Mobile & Smaller Screens --- */
+/* --- Round add button (phones) --- */
 .mobile-fab-btn {
   display: none;
   position: fixed;
@@ -1849,7 +1650,7 @@
   transform: scale(0.92);
 }
 
-/* --- New Task Popup Modal Window --- */
+/* --- New-task dialog --- */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1883,7 +1684,7 @@
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Mobile Bottom Sheet Drag-to-Dismiss Handle */
+/* Drag handle of the phone bottom sheet */
 .sheet-drag-handle-area {
   display: none;
   width: 100%;
@@ -2123,7 +1924,7 @@
   cursor: not-allowed;
 }
 
-/* --- Responsive Media Queries --- */
+/* --- Smaller screens --- */
 @keyframes slideInRight {
   from {
     transform: translateX(100%);
@@ -2239,7 +2040,7 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Hide Desktop-Only Elements on Mobile/Tablet */
+  /* Desktop-only parts */
   .desktop-only-quick-add {
     display: none !important;
   }
@@ -2248,7 +2049,7 @@
     display: none !important;
   }
 
-  /* Reveal Full-Width Search & Navigation on Mobile/Tablet */
+  /* Phone search and view chips */
   .mobile-search-nav-container {
     display: flex;
     flex-direction: column;
@@ -2266,17 +2067,6 @@
 @media (max-width: 560px) {
   .sheet-drag-handle-area {
     display: flex;
-  }
-  .command-palette-hint-text {
-    display: none;
-  }
-
-  .segment-label {
-    display: none;
-  }
-
-  .segment-btn {
-    padding: 0 0.45rem;
   }
 
   .view-heading-group {
@@ -2319,7 +2109,7 @@
     margin-left: auto;
   }
 
-  /* Bottom sheet appearance for task modal on mobile */
+  /* The new-task dialog becomes a bottom sheet */
   .modal-backdrop {
     align-items: flex-end;
     padding: 0;
@@ -2340,10 +2130,10 @@
 }
 
 /* ==========================================================================
-   Phase 4: Subtasks, Checklists & Nested Items
+   Checklists
    ========================================================================== */
 
-/* Subtasks Badge on List View */
+/* Checklist count on list rows */
 .subtasks-badge {
   display: inline-flex;
   align-items: center;
@@ -2371,7 +2161,7 @@
   color: var(--prio-done);
 }
 
-/* Subtasks Mini Badge on Kanban Board Cards */
+/* Checklist count on board cards */
 .subtask-mini-badge {
   display: inline-flex;
   align-items: center;
@@ -2392,7 +2182,7 @@
   color: var(--prio-done);
 }
 
-/* Subtasks Container & Checklist Rows in TaskItem */
+/* Open checklist under a task */
 .subtasks-container {
   display: flex;
   flex-direction: column;
@@ -2480,7 +2270,7 @@
   background-color: rgba(239, 68, 68, 0.1);
 }
 
-/* Subtask Add Row inside TaskItem */
+/* Add-item row of the checklist */
 .subtask-add-row {
   display: flex;
   align-items: center;
@@ -2515,7 +2305,7 @@
   color: var(--text-primary);
 }
 
-/* Modal Subtask Checklist Builder */
+/* Checklist in the new-task dialog */
 .modal-subtasks-list {
   display: flex;
   flex-direction: column;
@@ -2583,7 +2373,7 @@
 }
 
 
-/* PWA & Network Resilience Indicator */
+/* Offline indicator */
 .offline-pill {
   display: inline-flex;
   align-items: center;
@@ -2607,7 +2397,7 @@
   background: var(--prio-urgent);
 }
 
-/* Offline Mutation Queue & Sync Outbox (Phase 10) */
+/* Changes waiting to be sent, and the all-synced message */
 .sync-pending-pill {
   display: inline-flex;
   align-items: center;

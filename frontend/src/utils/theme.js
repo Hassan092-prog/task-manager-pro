@@ -2,6 +2,7 @@
 // Every colour in the app comes from CSS variables, so a colour choice is a set of
 // variables built from one seed colour, for the light and the dark scheme.
 
+// Keep in step with THEME_COLORS in backend/auth.py
 export const THEME_COLORS = [
   { id: 'blue', name: 'Blue', hex: '#3048e0' },
   { id: 'teal', name: 'Teal', hex: '#0e8fa8' },
@@ -16,10 +17,10 @@ export const THEME_COLORS = [
 export const THEME_MODES = ['light', 'dark', 'system'];
 export const DEFAULT_THEME = { mode: 'system', color: 'blue' };
 
-const SETTINGS_KEY = 'theme-settings';
-const PENDING_KEY = 'theme-pending';
-const APPLIED_KEY = 'theme-applied';
-const LEGACY_KEY = 'theme';
+const SETTINGS_KEY = 'theme-settings';  // {mode, color} as chosen
+const PENDING_KEY = 'theme-pending';    // '1' while a change hasn't reached the server
+const APPLIED_KEY = 'theme-applied';    // finished colours, read by index.html and the unlock page
+const LEGACY_KEY = 'theme';             // older versions stored just 'light' or 'dark'
 const HEX = /^#[0-9a-f]{6}$/i;
 
 // The stylesheet's own palettes (index.css). Blue uses these as they are.
@@ -44,12 +45,14 @@ const DEFAULT_PALETTES = {
   },
 };
 
+/** The CSS variables (without --) that a custom colour overrides. */
 export const THEME_VARIABLES = Object.keys(DEFAULT_PALETTES.light);
 
 /* ---------- colour maths ---------- */
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+/** '#rrggbb' -> {h: 0-360, s: 0-1, l: 0-1}. */
 export function hexToHsl(hex) {
   const n = parseInt(hex.slice(1), 16);
   const r = ((n >> 16) & 255) / 255;
@@ -68,6 +71,7 @@ export function hexToHsl(hex) {
   return { h: h * 60, s, l };
 }
 
+/** The reverse of hexToHsl; s and l are clamped to 0-1. */
 export function hslToHex(h, s, l) {
   s = clamp(s, 0, 1);
   l = clamp(l, 0, 1);
@@ -80,6 +84,7 @@ export function hslToHex(h, s, l) {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
+// WCAG relative luminance (0 black, 1 white)
 function luminance(hex) {
   const n = parseInt(hex.slice(1), 16);
   const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
@@ -89,6 +94,7 @@ function luminance(hex) {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 }
 
+/** WCAG contrast ratio, 1 to 21. Body text needs at least 4.5. */
 export function contrast(a, b) {
   const la = luminance(a);
   const lb = luminance(b);
@@ -107,6 +113,7 @@ function untilContrast(h, s, l, against, ratio, step) {
 
 /* ---------- palettes ---------- */
 
+/** A named colour or custom hex -> '#rrggbb' (blue if it's neither). */
 export function colorHex(color) {
   const preset = THEME_COLORS.find((c) => c.id === color);
   if (preset) return preset.hex;
@@ -118,6 +125,10 @@ export function isDefaultColor(color) {
   return colorHex(color) === THEME_COLORS[0].hex;
 }
 
+/**
+ * All THEME_VARIABLES for one colour and scheme. Backgrounds and text get a faint tint
+ * of the colour; the accent is lightened or darkened until text on it stays readable.
+ */
 export function buildPalette(color, scheme) {
   if (isDefaultColor(color)) return { ...DEFAULT_PALETTES[scheme] };
   const { h, s, l: seedL } = hexToHsl(colorHex(color));
@@ -195,6 +206,7 @@ export function buildPalette(color, scheme) {
 
 /* ---------- settings ---------- */
 
+/** Valid {mode, color} from anything, with defaults for missing or odd values. */
 export function normalizeTheme(raw) {
   const mode = THEME_MODES.includes(raw?.mode) ? raw.mode : DEFAULT_THEME.mode;
   let color = DEFAULT_THEME.color;
@@ -207,6 +219,7 @@ export function sameTheme(a, b) {
   return a?.mode === b?.mode && a?.color === b?.color;
 }
 
+/** This browser's saved choice, including one made in older versions. */
 export function loadLocalTheme() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -219,6 +232,7 @@ export function loadLocalTheme() {
   return { ...DEFAULT_THEME };
 }
 
+/** Keep the choice in this browser; pending marks it as not yet saved to the account. */
 export function saveLocalTheme(settings, { pending = false } = {}) {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   localStorage.removeItem(LEGACY_KEY);
@@ -233,6 +247,7 @@ export function systemPrefersDark() {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
 }
 
+/** 'light' or 'dark' for a mode ('system' follows the device). */
 export function resolveScheme(mode, prefersDark = systemPrefersDark()) {
   if (mode === 'light' || mode === 'dark') return mode;
   return prefersDark ? 'dark' : 'light';

@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { authService } from '../services/auth';
 
+/** Sign-in and registration pages: someone already signed in goes straight to Today. */
 const GuestRoute = ({ children }) => {
   const isAuthed = authService.isAuthenticated();
 
@@ -13,4 +14,3 @@ const GuestRoute = ({ children }) => {
 };
 
 export default GuestRoute;
-

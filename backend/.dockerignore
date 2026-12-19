@@ -13,5 +13,3 @@ htmlcov/
 Dockerfile
 .dockerignore
 *.md
-render.yaml
-vercel.json

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 const DAY_START_HOUR = 6;
 const DAY_HOURS = 18;
 
+/** Where a time sits on the line, 0 to 1 (times before 6 am sit at the start). */
 const positionFor = (date) => {
   const hours = date.getHours() + date.getMinutes() / 60;
   const pos = (hours - DAY_START_HOUR) / DAY_HOURS;
@@ -13,6 +14,7 @@ const positionFor = (date) => {
 const formatTime = (date) =>
   date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
+/** The current time, refreshed every minute so the line keeps moving. */
 const useNow = (intervalMs = 60000) => {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -27,6 +29,7 @@ const todaysTasks = (tasks, now = new Date()) => {
   return tasks.filter(t => t.due_date && new Date(t.due_date).toDateString() === todayStr);
 };
 
+/** Today as a line: a marker for now, and a mark per due task (done, ahead or late). */
 const DayLine = ({ tasks, now }) => {
   const nowPos = positionFor(now);
   const marks = tasks
@@ -44,6 +47,7 @@ const DayLine = ({ tasks, now }) => {
     ? 'Nothing is due today.'
     : `${marks.length} due today: ${doneCount} done${lateCount ? `, ${lateCount} past their time` : ''}.`;
 
+  // Labels too close to the "now" marker are left out so they don't overlap
   const hourLabels = [
     { pos: 0, text: '6 am' },
     { pos: 1 / 3, text: 'noon' },

@@ -1,16 +1,35 @@
-# React + Vite
+# Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 app built with Vite. See the [main README](../README.md) for setup.
 
-Currently, two official plugins are available:
+| Command | What it does |
+|---|---|
+| `npm run dev` | dev server on port 5173, expects the API on port 5001 |
+| `npm test` | all tests once (`npm run test:watch` to keep running) |
+| `npm run lint` | ESLint |
+| `npm run build` | production build into `dist/` |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Where things are
 
-## React Compiler
+```
+src/
+  main.jsx        entry point: service worker, unlock check, then the app
+  App.jsx         routes
+  config.js       where the API is
+  components/     pages and their parts; Dashboard.jsx is the workspace
+  hooks/          useTheme (appearance), useOfflineSync (sending offline changes)
+  services/       API calls, session, unlock check, offline outbox
+  utils/          dates, projects, task helpers, theme colours
+  tests/          Vitest and Testing Library
+  index.css       fonts, colours and spacing as CSS variables
+  App.css         everything else (a few components have their own .css file)
+nginx.conf        serves the build, checks the unlock gate, proxies /api
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Good to know
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- Colours must come from the variables in `index.css`, or custom themes won't reach them.
+- Due dates are sent as UTC and shown in the device's time zone; use `utils/dates.js`.
+- The saved theme is also read by the inline script in `index.html` and by `gate/login.html`,
+  so change the `theme-applied` format in all three places.
+- The tasks cache name is set in `vite.config.js` and again in `services/offlineSync.js`.

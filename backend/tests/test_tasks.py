@@ -1,5 +1,3 @@
-import json
-
 def test_task_crud_lifecycle(client, register_and_login):
     headers = register_and_login(username='cruduser', email='crud@example.com')
     

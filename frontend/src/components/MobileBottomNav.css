@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Mobile Bottom Navigation Bar (<= 768px Viewports)
-   Strict Swiss/Linear typography, tactile feedback, safe-area inset support
+   Bottom tab bar, shown up to 768px wide. Keeps clear of the phone's home bar
+   (safe-area inset).
    ========================================================================== */
 
 .mobile-bottom-nav {
@@ -89,4 +89,3 @@
     line-height: 1;
   }
 }
-

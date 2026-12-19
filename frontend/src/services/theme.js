@@ -1,5 +1,6 @@
 import api from './api';
 
+// The appearance saved on the account (hooks/useTheme.js decides when to call these).
 export const themeService = {
   // The theme saved on the account, or null if it was never set
   get: async () => {

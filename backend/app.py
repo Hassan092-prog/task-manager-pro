@@ -1,72 +1,171 @@
+"""Flask application factory, start-up schema migration and the service routes
+(status page at /, /api/health, JSON error pages).
+
+Run in Docker with gunicorn (see Dockerfile). Locally: `python app.py` on port 5001.
+"""
+import os
+from pathlib import Path
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
-from models import db
-from config import Config
-from auth import auth
-from routes import tasks
 from sqlalchemy import text
-from pathlib import Path
-import os
+
+from auth import auth
+from config import Config
+from models import db
+from routes import tasks
+
+VERSION = '2.0.0'
+
+# Columns added to the task table after it first shipped. db.create_all() never
+# changes an existing table, so on start-up any missing ones are added here.
+TASK_COLUMNS = {
+    'priority': "VARCHAR(20) DEFAULT 'medium'",
+    'category': "VARCHAR(50) DEFAULT 'General'",
+    'status': "VARCHAR(20) DEFAULT 'todo'",
+    'subtasks': "TEXT DEFAULT '[]'",
+    'updated_at': 'DATETIME',
+    'completed_at': 'DATETIME',
+}
+
+# Fill the new columns for rows created before they existed.
+TASK_BACKFILL = [
+    "UPDATE task SET status = 'done' WHERE completed = 1 AND (status IS NULL OR status = 'todo');",
+    "UPDATE task SET status = 'todo' WHERE status IS NULL;",
+    "UPDATE task SET subtasks = '[]' WHERE subtasks IS NULL;",
+    "UPDATE task SET updated_at = created_at WHERE updated_at IS NULL;",
+    "UPDATE task SET completed_at = updated_at WHERE completed = 1 AND completed_at IS NULL;",
+]
+
+
+def migrate_sqlite():
+    """Bring an older SQLite database up to the current schema. Safe to run on
+    every start. On a non-SQLite database the PRAGMA fails and this does nothing."""
+    try:
+        with db.engine.connect() as conn:
+            existing = {row[1] for row in conn.execute(text("PRAGMA table_info(task);")).fetchall()}
+            if existing:
+                for column, definition in TASK_COLUMNS.items():
+                    if column not in existing:
+                        conn.execute(text(f"ALTER TABLE task ADD COLUMN {column} {definition};"))
+                for statement in TASK_BACKFILL:
+                    conn.execute(text(statement))
+                conn.commit()
+    except Exception:
+        pass  # Non-SQLite or already migrated
+
+    try:
+        with db.engine.connect() as conn:
+            user_cols = {row[1] for row in conn.execute(text('PRAGMA table_info("user");')).fetchall()}
+            if user_cols and 'theme' not in user_cols:
+                conn.execute(text('ALTER TABLE "user" ADD COLUMN theme TEXT;'))
+                conn.commit()
+    except Exception:
+        pass  # Non-SQLite or already migrated
+
+
+def wants_json():
+    """API paths and clients asking for JSON get JSON errors; others get Flask's pages."""
+    return request.path.startswith('/api/') or request.headers.get('Accept') == 'application/json'
+
+
+def read_revision():
+    """The deployed git revision: APP_REVISION, else a REVISION file next to backend/."""
+    revision = os.environ.get('APP_REVISION', '').strip()
+    if not revision:
+        rev_file = Path(__file__).resolve().parent.parent / 'REVISION'
+        try:
+            if rev_file.is_file():
+                revision = rev_file.read_text(encoding='utf-8').strip()
+        except OSError:
+            revision = ''
+    return revision or 'unknown'
+
 
 def create_app(test_config=None):
+    """Build the Flask app. test_config overrides Config (the tests use an in-memory DB)."""
     app = Flask(__name__)
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
-    
-    # Initialize extensions
+
     db.init_app(app)
-    jwt = JWTManager(app)
+    JWTManager(app)
     # CORS only for the API, only for configured origins (production is same-origin)
     CORS(app, resources={r"/api/*": {"origins": app.config.get('CORS_ORIGINS', [])}})
-    
-    # Register blueprints
+
     app.register_blueprint(auth, url_prefix='/api/auth')
     app.register_blueprint(tasks, url_prefix='/api')
-    
-    # Create tables & perform lightweight schema migration for SQLite if needed
+
     with app.app_context():
         db.create_all()
-        try:
-            with db.engine.connect() as conn:
-                res = conn.execute(text("PRAGMA table_info(task);")).fetchall()
-                existing_cols = {row[1] for row in res}
-                if existing_cols:
-                    if 'priority' not in existing_cols:
-                        conn.execute(text("ALTER TABLE task ADD COLUMN priority VARCHAR(20) DEFAULT 'medium';"))
-                    if 'category' not in existing_cols:
-                        conn.execute(text("ALTER TABLE task ADD COLUMN category VARCHAR(50) DEFAULT 'General';"))
-                    if 'status' not in existing_cols:
-                        conn.execute(text("ALTER TABLE task ADD COLUMN status VARCHAR(20) DEFAULT 'todo';"))
-                    if 'subtasks' not in existing_cols:
-                        conn.execute(text("ALTER TABLE task ADD COLUMN subtasks TEXT DEFAULT '[]';"))
-                    if 'updated_at' not in existing_cols:
-                        conn.execute(text("ALTER TABLE task ADD COLUMN updated_at DATETIME;"))
-                    if 'completed_at' not in existing_cols:
-                        conn.execute(text("ALTER TABLE task ADD COLUMN completed_at DATETIME;"))
-                    conn.execute(text("UPDATE task SET status = 'done' WHERE completed = 1 AND (status IS NULL OR status = 'todo');"))
-                    conn.execute(text("UPDATE task SET status = 'todo' WHERE status IS NULL;"))
-                    conn.execute(text("UPDATE task SET subtasks = '[]' WHERE subtasks IS NULL;"))
-                    conn.execute(text("UPDATE task SET updated_at = created_at WHERE updated_at IS NULL;"))
-                    conn.execute(text("UPDATE task SET completed_at = updated_at WHERE completed = 1 AND completed_at IS NULL;"))
-                    conn.commit()
-        except Exception:
-            pass  # Non-SQLite or already migrated
-        try:
-            with db.engine.connect() as conn:
-                user_cols = {row[1] for row in conn.execute(text('PRAGMA table_info("user");')).fetchall()}
-                if user_cols and 'theme' not in user_cols:
-                    conn.execute(text('ALTER TABLE "user" ADD COLUMN theme TEXT;'))
-                    conn.commit()
-        except Exception:
-            pass  # Non-SQLite or already migrated
-    
+        migrate_sqlite()
+
     @app.route('/')
     def home():
-        accept_header = request.headers.get('Accept', '')
-        if 'text/html' in accept_header and request.args.get('format') != 'json':
-            return '''<!DOCTYPE html>
+        """Status page for people, or a JSON summary (Accept: application/json or ?format=json).
+        Not reachable from the internet: the frontend nginx only forwards /api/."""
+        if 'text/html' in request.headers.get('Accept', '') and request.args.get('format') != 'json':
+            return STATUS_PAGE, 200
+
+        return jsonify({
+            'service': 'Task Manager Pro API',
+            'status': 'operational',
+            'version': VERSION,
+            'documentation': 'https://github.com/Hassan092-prog/task-manager-pro',
+            'endpoints': {
+                'auth_register': 'POST /api/auth/register',
+                'auth_login': 'POST /api/auth/login',
+                'auth_refresh': 'POST /api/auth/refresh',
+                'auth_protected': 'GET /api/auth/protected',
+                'auth_theme': 'GET|PUT /api/auth/theme',
+                'health': 'GET /api/health',
+                'tasks_list': 'GET /api/tasks',
+                'tasks_create': 'POST /api/tasks',
+                'tasks_update': 'PUT /api/tasks/<id>',
+                'tasks_delete': 'DELETE /api/tasks/<id>',
+                'subtasks_create': 'POST /api/tasks/<id>/subtasks',
+                'subtasks_update': 'PUT /api/tasks/<id>/subtasks/<subtask_id>',
+                'subtasks_delete': 'DELETE /api/tasks/<id>/subtasks/<subtask_id>',
+            },
+        }), 200
+
+    @app.route('/api/health', methods=['GET'])
+    def health():
+        """Unauthenticated probe used by the Docker healthcheck: database reachable,
+        plus the deployed revision. Never includes error details."""
+        revision = read_revision()
+        try:
+            db.session.execute(text('SELECT 1'))
+            return jsonify({'status': 'ok', 'db': 'ok', 'revision': revision}), 200
+        except Exception:
+            db.session.rollback()
+            return jsonify({'status': 'error', 'db': 'error', 'revision': revision}), 503
+
+    @app.errorhandler(404)
+    def handle_not_found(e):
+        if wants_json():
+            return jsonify({'error': 'Resource not found'}), 404
+        return e
+
+    @app.errorhandler(405)
+    def handle_method_not_allowed(e):
+        if wants_json():
+            return jsonify({'error': 'Method not allowed'}), 405
+        return e
+
+    @app.errorhandler(500)
+    def handle_internal_server_error(e):
+        if wants_json():
+            return jsonify({'error': 'Internal server error'}), 500
+        return e
+
+    return app
+
+
+# Self-contained status page shown at / (see home()).
+STATUS_PAGE = '''<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -216,8 +315,8 @@ def create_app(test_config=None):
                 <span class="pulse"></span> Operational v2.0.0
             </div>
         </div>
-        <p class="desc">High-performance REST API service powering Task Manager Pro. Authenticated with JWT, hardened with Bcrypt security, and ready for high-throughput client requests.</p>
-        
+        <p class="desc">REST API behind Task Manager Pro. Every task endpoint needs a JWT from /api/auth/login.</p>
+
         <div class="endpoints-title">Active API Endpoints</div>
         <div class="endpoint-grid">
             <div class="endpoint-row">
@@ -252,85 +351,26 @@ def create_app(test_config=None):
                 <span><span class="method post">POST</span> <span class="method put">PUT</span> <span class="method del">DEL</span> /api/tasks/&lt;id&gt;/subtasks</span>
                 <span style="color:var(--text-secondary); font-size:0.75rem;">Subtasks Checklist</span>
             </div>
+            <div class="endpoint-row">
+                <span><span class="method get">GET</span> <span class="method put">PUT</span> /api/auth/theme</span>
+                <span style="color:var(--text-secondary); font-size:0.75rem;">Appearance</span>
+            </div>
+            <div class="endpoint-row">
+                <span><span class="method get">GET</span> /api/health</span>
+                <span style="color:var(--text-secondary); font-size:0.75rem;">Health Check</span>
+            </div>
         </div>
 
         <div class="footer">
-            <span>Client SPA: <a href="https://task-manager-frontend-lake-seven.vercel.app" target="_blank" rel="noopener">Launch Web App →</a></span>
             <span>Format: <a href="/?format=json">View JSON Status</a></span>
         </div>
     </div>
 </body>
-</html>''', 200
+</html>'''
 
-        return jsonify({
-            'service': 'Task Manager Pro API',
-            'status': 'operational',
-            'version': '2.0.0',
-            'documentation': 'https://github.com/786Hassan92/task-manager-pro',
-            'endpoints': {
-                'auth_register': 'POST /api/auth/register',
-                'auth_login': 'POST /api/auth/login',
-                'auth_refresh': 'POST /api/auth/refresh',
-                'auth_protected': 'GET /api/auth/protected',
-                'tasks_list': 'GET /api/tasks',
-                'tasks_create': 'POST /api/tasks',
-                'tasks_update': 'PUT /api/tasks/<id>',
-                'tasks_delete': 'DELETE /api/tasks/<id>',
-                'subtasks_create': 'POST /api/tasks/<id>/subtasks',
-                'subtasks_update': 'PUT /api/tasks/<id>/subtasks/<subtask_id>',
-                'subtasks_delete': 'DELETE /api/tasks/<id>/subtasks/<subtask_id>'
-            }
-        }), 200
 
-    @app.route('/api/health', methods=['GET'])
-    def health():
-        """Unauthenticated health probe verifying SQLite/DB connectivity and release revision."""
-        revision = os.environ.get('APP_REVISION', '').strip()
-        if not revision:
-            rev_file = Path(__file__).resolve().parent.parent / 'REVISION'
-            try:
-                if rev_file.is_file():
-                    revision = rev_file.read_text(encoding='utf-8').strip()
-            except OSError:
-                revision = ''
-        if not revision:
-            revision = 'unknown'
-
-        try:
-            db.session.execute(text('SELECT 1'))
-            return jsonify({
-                'status': 'ok',
-                'db': 'ok',
-                'revision': revision,
-            }), 200
-        except Exception:
-            db.session.rollback()
-            return jsonify({
-                'status': 'error',
-                'db': 'error',
-                'revision': revision,
-            }), 503
-
-    @app.errorhandler(404)
-    def handle_not_found(e):
-        if request.path.startswith('/api/') or request.headers.get('Accept') == 'application/json':
-            return jsonify({'error': 'Resource not found'}), 404
-        return e
-
-    @app.errorhandler(405)
-    def handle_method_not_allowed(e):
-        if request.path.startswith('/api/') or request.headers.get('Accept') == 'application/json':
-            return jsonify({'error': 'Method not allowed'}), 405
-        return e
-
-    @app.errorhandler(500)
-    def handle_internal_server_error(e):
-        if request.path.startswith('/api/') or request.headers.get('Accept') == 'application/json':
-            return jsonify({'error': 'Internal server error'}), 500
-        return e
-
-    return app
 if __name__ == '__main__':
+    # Local development only; the container runs gunicorn instead.
     app = create_app()
     port = int(os.environ.get('PORT', 5001))
     app.run(host='0.0.0.0', port=port, debug=True)

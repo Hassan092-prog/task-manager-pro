@@ -1,5 +1,3 @@
-import json
-
 def test_register_success(client):
     res = client.post('/api/auth/register', json={
         'username': 'newuser',

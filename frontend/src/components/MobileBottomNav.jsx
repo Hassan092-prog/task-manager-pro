@@ -1,12 +1,13 @@
 import React from 'react';
-import { 
-  IconInbox, 
-  IconLayoutGrid, 
-  IconBarChart, 
-  IconPanelRight 
+import {
+  IconInbox,
+  IconLayoutGrid,
+  IconBarChart,
+  IconPanelRight
 } from './Icons';
 import './MobileBottomNav.css';
 
+/** Bottom tab bar on small screens: Tasks, Board, Stats and the Your week panel. */
 const MobileBottomNav = ({
   activeNav,
   onNavigate,
@@ -20,7 +21,6 @@ const MobileBottomNav = ({
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
-      {/* 1. Tasks Tab */}
       <button
         type="button"
         className={`mobile-nav-tab ${isTasksActive ? 'is-active' : ''}`}
@@ -35,7 +35,6 @@ const MobileBottomNav = ({
         <span className="mobile-nav-label">Tasks</span>
       </button>
 
-      {/* 2. Board Tab */}
       <button
         type="button"
         className={`mobile-nav-tab ${isBoardActive ? 'is-active' : ''}`}
@@ -49,7 +48,6 @@ const MobileBottomNav = ({
         <span className="mobile-nav-label">Board</span>
       </button>
 
-      {/* 3. Stats Tab (links to /app/stats) */}
       <button
         type="button"
         className={`mobile-nav-tab ${isStatsActive ? 'is-active' : ''}`}
@@ -63,7 +61,6 @@ const MobileBottomNav = ({
         <span className="mobile-nav-label">Stats</span>
       </button>
 
-      {/* 4. Daily Companion Panel Toggle */}
       <button
         type="button"
         className={`mobile-nav-tab ${isCompanionVisible ? 'is-active' : ''}`}
@@ -81,4 +78,3 @@ const MobileBottomNav = ({
 };
 
 export default MobileBottomNav;
-

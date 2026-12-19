@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getOutbox, replayOutbox, getIsSyncing } from '../services/offlineSync';
+import { getOutbox, replayOutbox, getIsSyncing, OUTBOX_STORAGE_KEY } from '../services/offlineSync';
 import { taskService } from '../services/tasks';
 
 /**
- * Custom React hook for managing offline synchronization,
- * tracking pending mutation count, and listening to network state changes.
+ * Online/offline state, the number of changes waiting to be sent, and a short
+ * "all synced" message. Sends the outbox on load and whenever the device comes back
+ * online, then calls onSyncCompleteCallback so the caller can reload the tasks.
  */
 export const useOfflineSync = (onSyncCompleteCallback) => {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -82,8 +83,9 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
       }
     };
 
+    // Another tab changed the outbox
     const handleStorage = (e) => {
-      if (e.key === 'taskmanager_outbox') {
+      if (e.key === OUTBOX_STORAGE_KEY) {
         refreshCount();
       }
     };
@@ -93,7 +95,7 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
     window.addEventListener('taskmanager:outbox-updated', handleOutboxUpdated);
     window.addEventListener('storage', handleStorage);
 
-    // Initial check on mount: if online and outbox has items, sync!
+    // Changes left over from the last visit
     if (navigator.onLine && getOutbox().length > 0) {
       triggerSync();
     }
@@ -120,4 +122,3 @@ export const useOfflineSync = (onSyncCompleteCallback) => {
 };
 
 export default useOfflineSync;
-

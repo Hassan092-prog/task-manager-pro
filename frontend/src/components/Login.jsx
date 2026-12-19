@@ -4,7 +4,8 @@ import { authService } from '../services/auth';
 import { adoptAccountTheme } from '../utils/theme';
 import AuthLayout from './AuthLayout';
 
-const Login = ({ onLogin, switchToRegister }) => {
+/** Sign-in page: step 2 of 2, after the unlock page. */
+const Login = () => {
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -34,7 +35,7 @@ const Login = ({ onLogin, switchToRegister }) => {
       }
       localStorage.setItem('user', JSON.stringify(result.user));
       adoptAccountTheme(result.user?.theme);
-      if (onLogin) onLogin(result.user);
+      // Back to the page that asked for the sign-in (set by ProtectedRoute)
       const from = location.state?.from;
       const destination = from ? `${from.pathname}${from.search || ''}` : '/app/today';
       navigate(destination, { replace: true });
@@ -88,15 +89,6 @@ const Login = ({ onLogin, switchToRegister }) => {
           {loading ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-
-      {switchToRegister && (
-        <p className="auth-switch-text">
-          New here?
-          <button type="button" onClick={switchToRegister} className="auth-switch-btn">
-            Create an account
-          </button>
-        </p>
-      )}
     </AuthLayout>
   );
 };

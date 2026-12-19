@@ -8,6 +8,10 @@ const MODES = [
   { id: 'system', label: 'Match device' },
 ];
 
+/**
+ * The Appearance dialog: mode, eight colours and a custom colour. Changes apply at once
+ * through onChange (see hooks/useTheme.js); there is no save button.
+ */
 const AppearancePanel = ({ isOpen, onClose, settings, scheme, onChange }) => {
   const closeRef = useRef(null);
 
@@ -24,6 +28,7 @@ const AppearancePanel = ({ isOpen, onClose, settings, scheme, onChange }) => {
   if (!isOpen) return null;
 
   const isCustom = !THEME_COLORS.some((c) => c.id === settings.color);
+  // Where the colour picker starts before a custom colour is chosen
   const customHex = isCustom ? colorHex(settings.color) : '#e0457b';
 
   return (
@@ -72,6 +77,7 @@ const AppearancePanel = ({ isOpen, onClose, settings, scheme, onChange }) => {
             <legend className="appearance-label">Colour</legend>
             <div className="appearance-swatches">
               {THEME_COLORS.map((c) => {
+                // Show the accent as it will look in the current scheme
                 const shown = buildPalette(c.id, scheme)['accent-solid'];
                 return (
                   <label

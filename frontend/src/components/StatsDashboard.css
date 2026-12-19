@@ -1,6 +1,5 @@
 /* ==========================================================================
-   Productivity Analytics & Stats Dashboard (Phase 9)
-   Strict Swiss/Linear typography, CSS custom properties, responsive SVG curves
+   Stats page
    ========================================================================== */
 
 .stats-dashboard {
@@ -11,105 +10,7 @@
   animation: fadeIn 0.25s ease-out;
 }
 
-/* KPI Summary Cards Grid */
-.stats-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-}
-
-.stats-kpi-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md, 8px);
-  padding: 1.15rem 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  transition: border-color var(--transition-fast, 120ms ease), box-shadow var(--transition-fast, 120ms ease);
-}
-
-.stats-kpi-card:hover {
-  border-color: var(--border-medium, rgba(255, 255, 255, 0.15));
-}
-
-.stats-kpi-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stats-kpi-label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.stats-kpi-icon {
-  color: var(--text-muted);
-}
-
-.stats-kpi-icon.icon-emerald {
-  color: var(--done-text);
-}
-
-.stats-kpi-icon.icon-indigo {
-  color: var(--accent-solid);
-}
-
-.stats-streak-flame {
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.stats-kpi-value {
-  font-size: 1.85rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-}
-
-.stats-kpi-unit {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: normal;
-}
-
-.stats-kpi-subtext {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-top: 0.2rem;
-}
-
-.stats-kpi-pill {
-  display: inline-flex;
-  padding: 2px 7px;
-  border-radius: 12px;
-  background-color: var(--bg-hover, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--border-subtle);
-  font-size: 0.7rem;
-  font-weight: 600;
-  font-family: inherit;
-  color: var(--text-secondary);
-}
-
-.stats-kpi-pill.success {
-  background-color: color-mix(in srgb, var(--done) 22%, transparent);
-  border-color: color-mix(in srgb, var(--done) 22%, transparent);
-  color: var(--done-text);
-}
-
-/* Common Section Card Style */
+/* Section card */
 .stats-section-card {
   background-color: transparent;
   border: none;
@@ -149,23 +50,7 @@
   margin: 0;
 }
 
-.stats-chart-legend {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.72rem;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--accent-solid, var(--accent-solid));
-}
-
-/* 14-Day Velocity SVG Chart */
+/* Tasks finished per day (SVG) */
 .stats-svg-container {
   position: relative;
   width: 100%;
@@ -224,7 +109,7 @@
   font-weight: 500;
 }
 
-/* Interactive Hover Tooltip */
+/* Chart tooltip */
 .chart-tooltip {
   position: absolute;
   transform: translate(-50%, -125%);
@@ -256,14 +141,14 @@
   font-weight: 700;
 }
 
-/* Category & Priority Grid */
+/* By project and by priority */
 .stats-breakdown-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.25rem;
 }
 
-/* Category Rows */
+/* Rows with a progress bar */
 .category-bars-list {
   display: flex;
   flex-direction: column;
@@ -325,48 +210,6 @@
   background: var(--done-text);
 }
 
-/* Priority Stat Tiles */
-.priority-cards-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
-.priority-stat-tile {
-  background-color: var(--bg-hover, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm, 6px);
-  padding: 0.75rem 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.priority-tile-header {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.priority-tile-title {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.priority-tile-value {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  font-family: inherit;
-}
-
-.priority-tile-total {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
 .stats-empty-notice {
   font-size: 0.8rem;
   color: var(--text-muted);
@@ -374,29 +217,16 @@
   text-align: center;
 }
 
-/* Responsiveness */
+/* Smaller screens */
 @media (max-width: 768px) {
   .stats-breakdown-grid {
     grid-template-columns: 1fr;
   }
-
-  .stats-kpi-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  .stats-kpi-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .priority-cards-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 
-/* Summary: a few plain lines in place of KPI tiles */
+
+/* Summary sentences */
 .stats-summary {
   list-style: none;
   margin: 0 0 1.5rem;

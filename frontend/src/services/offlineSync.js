@@ -1,16 +1,19 @@
 /**
- * Offline Sync Service — Task Manager Pro (Phase 10)
- * 
- * Manages an offline write mutation queue (outbox) in localStorage,
- * coalesces updates, handles client-side cancellation for unsynced temporary tasks,
- * translates temporary IDs during replay, and protects against concurrency race conditions.
+ * Offline changes.
+ *
+ * While the device is offline, task changes go into an outbox in localStorage and the
+ * app keeps showing a local copy of the tasks. Back online, replayOutbox() sends them in
+ * order. Tasks created offline get a temp_ id that is swapped for the server's id when
+ * their CREATE goes through, including in later changes still waiting in the outbox.
  */
 
 export const OUTBOX_STORAGE_KEY = 'taskmanager_outbox';
 export const CACHED_TASKS_KEY = 'taskmanager_cached_tasks';
 export const SCRATCHPAD_STORAGE_KEY = 'tm_scratchpad';
+// Must match the runtime cacheName in vite.config.js
 export const API_CACHE_NAME = 'api-tasks-cache';
 
+// One replay at a time (a reconnect and a click can both ask for one)
 let isSyncing = false;
 
 /**
@@ -200,8 +203,8 @@ export const setCachedTasks = (tasks) => {
 };
 
 /**
- * Clear user-scoped offline queues, cached task snapshots, scratchpad notes,
- * and Workbox runtime task cache on session termination to prevent multi-tenant leaks.
+ * On sign-out: forget this account's outbox, task copy, scratchpad and the service
+ * worker's cached /api/tasks, so the next person on this device can't see them.
  */
 export const clearOfflineStorage = () => {
   try {
@@ -274,10 +277,10 @@ const commitCreatedTempId = (opId, tempId, serverTask) => {
 
 /**
  * Replay all pending operations in FIFO order with temporary ID mapping.
- * 
+ *
  * Guarantees concurrency safety with an `isSyncing` mutex lock.
  * Stops cleanly if a network or transient server error occurs mid-queue.
- * 
+ *
  * @param {object} taskService - Instance of taskService providing createTask, updateTask, deleteTask
  * @param {object} callbacks - Optional callbacks: { onSyncStart, onSyncProgress, onSyncComplete, onError }
  * @returns {Promise<{ processed: number, remaining: number, tempIdMap: object }>}
@@ -299,7 +302,7 @@ export const replayOutbox = async (taskService, callbacks = {}) => {
   let processedCount = 0;
 
   try {
-    // Process FIFO
+    // Oldest first; the outbox is re-read each time because it can change meanwhile
     while (true) {
       const currentQueue = getOutbox();
       if (currentQueue.length === 0) break;
@@ -369,4 +372,3 @@ export const replayOutbox = async (taskService, callbacks = {}) => {
 };
 
 export const getIsSyncing = () => isSyncing;
-
